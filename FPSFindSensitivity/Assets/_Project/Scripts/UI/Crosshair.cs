@@ -97,7 +97,7 @@ namespace FPSFind.UI
                     else if (_runner != null && _runner.State == TaskState.Finished)
                     {
                         var r = _runner.Result;
-                        _statsText = $"完成 得分{r.Score} 命中率{r.Accuracy:P0} 平均到位{r.AvgTimeToHitMs:F0}ms | FPS {_fps}";
+                        _statsText = $"完成 得分{r.Score} 命中率{r.Accuracy:P0} 平均到位{r.AvgTimeToHitMs:F0}ms 过冲{r.OvershootRate:P0} 欠冲{r.UndershootRate:P0} 落点{r.MeanHitOffset:F2} | FPS {_fps}";
                     }
                     else
                     {

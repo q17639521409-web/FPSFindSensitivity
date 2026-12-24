@@ -58,11 +58,17 @@ namespace FPSFind.Engine.Editor
             spawnerSo.FindProperty("_targetMaterial").objectReferenceValue = targetMaterial;
             spawnerSo.ApplyModifiedPropertiesWithoutUndo();
 
+            var recorder = taskGo.AddComponent<MetricsRecorder>();
+            var recorderSo = new SerializedObject(recorder);
+            recorderSo.FindProperty("_camera").objectReferenceValue = camera;
+            recorderSo.ApplyModifiedPropertiesWithoutUndo();
+
             var runner = taskGo.AddComponent<TaskRunner>();
             var runnerSo = new SerializedObject(runner);
             runnerSo.FindProperty("_definition").objectReferenceValue = definition;
             runnerSo.FindProperty("_spawner").objectReferenceValue = spawner;
             runnerSo.FindProperty("_shooting").objectReferenceValue = shooting;
+            runnerSo.FindProperty("_recorder").objectReferenceValue = recorder;
             runnerSo.ApplyModifiedPropertiesWithoutUndo();
 
             EnsureFolder("Assets/_Project", "Scenes");

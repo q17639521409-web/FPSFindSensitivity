@@ -12,6 +12,7 @@ namespace FPSFind.Engine
         [SerializeField] private TaskDefinition _definition;
         [SerializeField] private TargetSpawner _spawner;
         [SerializeField] private Shooting _shooting;
+        [SerializeField] private MetricsRecorder _recorder;
 
         /// <summary>当前任务状态。</summary>
         public TaskState State { get; private set; }
@@ -39,6 +40,7 @@ namespace FPSFind.Engine
             _shooting.ResetStats();
             _shooting.SetEnabled(true);
             _spawner.SpawnAll(_definition);
+            if (_recorder != null) _recorder.BeginSession(_spawner.Pool);
 
             var pool = _spawner.Pool;
             for (int i = 0; i < pool.Length; i++)
@@ -60,6 +62,7 @@ namespace FPSFind.Engine
             if (State != TaskState.Running) return;
 
             TimeLeft = Mathf.Max(0f, _endTime - Time.time);
+            if (_recorder != null) _recorder.SampleFrame(_spawner.Pool, Time.time);
             if (TimeLeft <= 0f)
             {
                 Finish();
@@ -70,6 +73,8 @@ namespace FPSFind.Engine
         {
             _hits++;
             _sumTimeToHit += Time.time - t.SpawnedAt;
+            // 指标须在 Respawn 前结算：重生会改位置，误差序列即失效
+            if (_recorder != null) _recorder.RecordHit(t);
             // 命中→换新位同帧完成，无延迟反馈
             _spawner.Respawn(t, _definition);
         }
@@ -95,6 +100,17 @@ namespace FPSFind.Engine
                 AvgTimeToHitMs = _hits > 0 ? _sumTimeToHit / _hits * 1000 : 0,
                 DurationSeconds = _definition.sessionDuration
             };
+            if (_recorder != null)
+            {
+                _recorder.EndSession();
+                var m = _recorder.Session;
+                // Result 是 struct：取局部副本改完再赋回
+                var r = Result;
+                r.OvershootRate = m.OvershootRate;
+                r.UndershootRate = m.UndershootRate;
+                r.MeanHitOffset = m.MeanHitOffset;
+                Result = r;
+            }
             State = TaskState.Finished;
         }
     }

@@ -9,5 +9,8 @@ namespace FPSFind.Pure
         public int Score;
         public double AvgTimeToHitMs; // 靶子出现→被命中的平均毫秒；无命中为 0
         public float DurationSeconds;
+        public double OvershootRate;  // 有过冲的甩枪占比 0~1
+        public double UndershootRate; // 有欠冲的甩枪占比 0~1
+        public double MeanHitOffset;  // 平均落点偏移 0~1（0=靶心 1=靶边缘）
     }
 }
