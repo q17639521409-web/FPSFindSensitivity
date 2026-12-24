@@ -1,0 +1,32 @@
+# ============ Unity / Tuanjie 工程（内层 FPSFindSensitivity 目录）============
+FPSFindSensitivity/Library/
+FPSFindSensitivity/Temp/
+FPSFindSensitivity/Obj/
+FPSFindSensitivity/Logs/
+FPSFindSensitivity/UserSettings/
+FPSFindSensitivity/Build/
+FPSFindSensitivity/Builds/
+FPSFindSensitivity/MemoryCaptures/
+FPSFindSensitivity/Recordings/
+FPSFindSensitivity/.vs/
+
+# Unity / IDE 自动生成的解决方案与工程文件
+FPSFindSensitivity/*.csproj
+FPSFindSensitivity/*.sln
+FPSFindSensitivity/*.unityproj
+FPSFindSensitivity/*.user
+FPSFindSensitivity/*.suo
+FPSFindSensitivity/*.pidb
+FPSFindSensitivity/*.booproj
+FPSFindSensitivity/*.tmp
+
+# Codely 本地索引库与扩展安装状态（约 365 MB，仅本机有效）
+FPSFindSensitivity/.codely-cli/
+
+# ============ 工具本地状态 ============
+.workbuddy/
+
+# ============ 系统垃圾 ============
+.DS_Store
+Thumbs.db
+Desktop.ini
