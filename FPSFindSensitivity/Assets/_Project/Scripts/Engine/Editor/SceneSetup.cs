@@ -49,6 +49,7 @@ namespace FPSFind.Engine.Editor
 
             var hudGo = new GameObject("HUD");
             hudGo.AddComponent<FPSFind.UI.Crosshair>();
+            hudGo.AddComponent<FPSFind.UI.ResultsPage>();
 
             // 占位靶材质存为资产，保证场景保存后引用不丢失
             var targetMaterial = GetOrCreateTargetMaterial();

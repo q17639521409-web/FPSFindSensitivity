@@ -75,6 +75,9 @@ namespace FPSFind.UI
 
         private void OnGUI()
         {
+            // 结算页接管画面：隐藏准心与统计
+            if (_runner != null && _runner.State == TaskState.Finished) return;
+
             if (Event.current.type != EventType.Repaint) return;
 
             if (_shooting != null)
