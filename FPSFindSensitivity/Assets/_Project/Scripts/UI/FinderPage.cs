@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace FPSFind.UI
 {
-    /// <summary>PSA 查找页（M1 临时 OnGUI）：Testing 顶部横幅 / Compare 左右成绩对比 / Done 推荐区间与游戏换算。</summary>
+    /// <summary>PSA 查找页（M1 临时 OnGUI）：Testing 顶部横幅 / Compare 左右成绩对比 / Done 推荐区间与游戏换算 / WaitingContinue 全屏切换暂停面板（预告下一轮灵敏度，点击鼠标继续）。</summary>
     public class FinderPage : MonoBehaviour
     {
         // 深色半透明底与 ResultsPage 一致：静态只读，避免逐帧构造
@@ -27,6 +27,15 @@ namespace FPSFind.UI
         private const float Gap = 16f;
 
         private const string HintText = "凭手感为主，数据为辅：哪一档打得更舒服？";
+
+        private const float WaitingContentWidth = 620f;
+        private const float WaitingTitleHeight = 64f;
+        private const float WaitingNextHeight = 110f;
+        private const float WaitingHintHeight = 48f;
+        private const float WaitingGap = 16f;
+        private const float WaitingCancelGap = 24f;
+        private const float CancelButtonWidth = 200f;
+        private const float CancelButtonHeight = 40f;
         private const int MetricLineCount = 5;
         private const float PanelHeaderHeight = 48f;
         private const float PanelLineHeight = 44f;
@@ -46,6 +55,7 @@ namespace FPSFind.UI
         private string _rangeText = string.Empty;
         private string _centerText = string.Empty;
         private string _gamesText = string.Empty;
+        private string _waitingNextText = string.Empty;
         // 指标行数组预分配复用，重建只替换元素
         private readonly string[] _lowLines = new string[MetricLineCount];
         private readonly string[] _highLines = new string[MetricLineCount];
@@ -95,6 +105,9 @@ namespace FPSFind.UI
                 case FinderState.Done:
                     DrawDone();
                     break;
+                case FinderState.WaitingContinue:
+                    DrawWaiting();
+                    break;
             }
         }
 
@@ -117,6 +130,10 @@ namespace FPSFind.UI
                     _rangeText = $"{_finder.FinalLow:F1} ~ {_finder.FinalHigh:F1} cm/360";
                     _centerText = $"中心 {_finder.BaseCmPer360:F1} cm/360 · 在区间内按手感微调";
                     _gamesText = $"CS2 ≈ {GameProfiles.ToGameSensitivity("cs2", _finder.Dpi, _finder.BaseCmPer360):F3}    Valorant ≈ {GameProfiles.ToGameSensitivity("valorant", _finder.Dpi, _finder.BaseCmPer360):F3}";
+                    break;
+                case FinderState.WaitingContinue:
+                    _titleText = FinderPrompts.WaitingTitle(_finder.RoundIndex, _finder.RoundCount, _finder.TestingHighPhase);
+                    _waitingNextText = FinderPrompts.NextRoundLine(_finder.NextRoundCmPer360, _finder.TestingHighPhase);
                     break;
             }
         }
@@ -219,6 +236,47 @@ namespace FPSFind.UI
             if (GUI.Button(cancelRect, "放弃结果"))
             {
                 _finder.Cancel();
+            }
+        }
+
+        private void DrawWaiting()
+        {
+            float totalHeight = WaitingTitleHeight + WaitingGap + WaitingNextHeight + WaitingGap + WaitingHintHeight + WaitingCancelGap + CancelButtonHeight;
+            float x = (Screen.width - WaitingContentWidth) * 0.5f;
+            float y = Mathf.Max(WaitingGap, (Screen.height - totalHeight) * 0.5f);
+
+            var titleRect = new Rect(x, y, WaitingContentWidth, WaitingTitleHeight);
+            y += WaitingTitleHeight + WaitingGap;
+            var nextRect = new Rect(x, y, WaitingContentWidth, WaitingNextHeight);
+            y += WaitingNextHeight + WaitingGap;
+            var hintRect = new Rect(x, y, WaitingContentWidth, WaitingHintHeight);
+            y += WaitingHintHeight + WaitingCancelGap;
+            var cancelRect = new Rect((Screen.width - CancelButtonWidth) * 0.5f, y, CancelButtonWidth, CancelButtonHeight);
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                DrawBackground();
+                GUI.Box(titleRect, string.Empty);
+                GUI.Label(titleRect, _titleText, _titleStyle);
+                GUI.Box(nextRect, string.Empty);
+                GUI.Label(nextRect, _waitingNextText, _bigStyle);
+                GUI.Box(hintRect, string.Empty);
+                GUI.Label(hintRect, FinderPrompts.ContinueHint, _hintStyle);
+            }
+
+            // 取消按钮在所有 EventType 执行，保证 MouseDown/Up 成对
+            if (GUI.Button(cancelRect, "放弃查找"))
+            {
+                _finder.Cancel();
+                return;
+            }
+
+            // 点击任意处继续（左键；取消按钮区域除外；0.3s 防误触由 Engine 守卫）
+            if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&
+                !cancelRect.Contains(Event.current.mousePosition))
+            {
+                _finder.ContinueNextRound();
+                Event.current.Use();
             }
         }
 

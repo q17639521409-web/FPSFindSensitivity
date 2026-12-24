@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace FPSFind.Engine
 {
-    /// <summary>PSA 查找状态机：Inactive → Testing(低/高各一整轮) → Compare → … → Done。</summary>
-    public enum FinderState { Inactive, Testing, Compare, Done }
+    /// <summary>PSA 查找状态机：Inactive → Testing ⇄ WaitingContinue → Compare → … → Done。</summary>
+    public enum FinderState { Inactive, Testing, Compare, Done, WaitingContinue }
 
     /// <summary>PSA 查找流程编排：全事件驱动（无 Update），公式委托 PsaEngine，IO 走 PersistenceService，仅在 Start/Choose/SaveAndExit 发生。</summary>
     public class FinderController : MonoBehaviour
@@ -14,6 +14,10 @@ namespace FPSFind.Engine
 
         private PsaSettings _settings;
         private bool _subscribed;
+
+        // 防误触：进入暂停后 0.3s 内的点击不生效（防止轮末最后一发的点击直接跳过提示）
+        private const float MinContinueDelay = 0.3f;
+        private float _waitingEnteredAt;
 
         /// <summary>当前查找状态。</summary>
         public FinderState State { get; private set; }
@@ -30,7 +34,7 @@ namespace FPSFind.Engine
         /// <summary>本次查找总轮数。</summary>
         public int RoundCount => _settings.RoundCount;
 
-        /// <summary>Testing 中：false=低档轮 true=高档轮。</summary>
+        /// <summary>false=低档 true=高档；Testing 中表示当前轮，WaitingContinue 中表示即将开始的轮。</summary>
         public bool TestingHighPhase { get; private set; }
 
         /// <summary>当前轮低档候选 cm/360。</summary>
@@ -38,6 +42,9 @@ namespace FPSFind.Engine
 
         /// <summary>当前轮高档候选 cm/360。</summary>
         public float CurrentHigh { get; private set; }
+
+        /// <summary>下一轮将应用的 cm/360（WaitingContinue 中用于预告；TestingHighPhase 决定高/低档）。</summary>
+        public float NextRoundCmPer360 => TestingHighPhase ? CurrentHigh : CurrentLow;
 
         /// <summary>当前基线 cm/360（逐轮收敛）。</summary>
         public float BaseCmPer360 { get; private set; }
@@ -113,8 +120,18 @@ namespace FPSFind.Engine
             CurrentLow = nextLow;
             CurrentHigh = nextHigh;
             TestingHighPhase = false;
+            // 暂停等用户点击继续，而不是立即开跑
+            _waitingEnteredAt = Time.time;
+            State = FinderState.WaitingContinue;
+        }
+
+        /// <summary>WaitingContinue 中用户点击继续：应用下一档灵敏度并开跑（0.3s 防误触）。</summary>
+        public void ContinueNextRound()
+        {
+            if (State != FinderState.WaitingContinue) return;
+            if (Time.time - _waitingEnteredAt < MinContinueDelay) return;
+            _look.SetSensitivity(Dpi, NextRoundCmPer360);
             State = FinderState.Testing;
-            _look.SetSensitivity(Dpi, CurrentLow);
             _runner.Restart();
         }
 
@@ -164,9 +181,9 @@ namespace FPSFind.Engine
             {
                 ResultLow = _runner.Result;
                 TestingHighPhase = true;
-                _look.SetSensitivity(Dpi, CurrentHigh);
-                // 同帧切高档轮，光标由 runner 保持锁定
-                _runner.Restart();
+                // 暂停等用户点击继续（runner 已解锁光标/隐藏靶子/停射击）
+                _waitingEnteredAt = Time.time;
+                State = FinderState.WaitingContinue;
             }
             else
             {

@@ -11,7 +11,8 @@ Pure（纯逻辑，禁止引用 UnityEngine）
 ├─ PsaEngine         PSA 轮次调度与收敛（输入配置+用户选择，输出区间）
 ├─ MetricsAnalyzer   落点偏移/过冲/欠冲/到位时间统计（输入轨迹采样数据）
 ├─ DataModels        Settings/UserProfile/SessionRecord POCO + JSON 序列化
-└─ HistoryAnalysis   历史统计（最新选定/最新区间/近期命中率/最高分，M1-12a）
+├─ HistoryAnalysis   历史统计（最新选定/最新区间/近期命中率/最高分，M1-12a）
+└─ FinderPrompts     查找切换暂停文案（M1-13a）
 
 Engine（引擎层，可引用 Pure）
 ├─ InputService      Input System 原始鼠标增量采集
@@ -81,6 +82,7 @@ low = base * (1 - spread)，high = base * (1 + spread)
 | quick | 3 | 0.50, 0.30, 0.15 | 60s（一个标准轮） | ±7.5% |
 
 - 基线来源：历史档案上次结果；无历史则用户当前灵敏度。
+- **切换暂停（M1-13，用户要求）**：低档→高档轮、Compare 选档后均进入 `WaitingContinue`——全屏面板预告下一档灵敏度 +「点击鼠标继续」（文案 Pure/FinderPrompts），`ContinueNextRound()` 才应用新灵敏度开跑；0.3s 防误触（防轮末最后一发的点击跳过提示）。暂停期间 runner 为 Finished（光标解锁/靶子隐藏/射击停），UiSuppressed 保持 true。
 - 每轮两个值各跑一个标准轮（M1-07b 起 4 段×15s=60s），指标 + 用户选择共同决定 chosen（M1 以用户选择为主，指标做提示）。
 - 算法实现：Pure/PsaEngine（M1-08a），Quick/Normal 配置即上表；流程编排 FinderController 属后续 spec。
 
