@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace FPSFind.UI
 {
-    /// <summary>首页（面板分区）：标题 / 当前灵敏度 / 四按钮操作 / 底部提示；仅 Idle 且查找非活跃且设置页关闭时显示。</summary>
+    /// <summary>首页（面板分区）：标题 / 当前灵敏度 / 五按钮操作 / 底部提示；仅 Idle 且查找非活跃且设置页与历史页关闭时显示。</summary>
     public class HomePage : MonoBehaviour
     {
         private static readonly Color BackgroundColor = new Color(0.04f, 0.05f, 0.08f, 0.96f);
@@ -13,7 +13,7 @@ namespace FPSFind.UI
         private const float ColumnWidth = 640f;
         private const float TitlePanelHeight = 100f;
         private const float SensitivityPanelHeight = 90f;
-        private const float ActionsPanelHeight = 220f;
+        private const float ActionsPanelHeight = 272f;
         private const float HintPanelHeight = 56f;
         private const float PanelGap = 16f;
         private const float ActionButtonWidth = 560f;
@@ -27,6 +27,7 @@ namespace FPSFind.UI
         private TaskRunner _runner;
         private FinderController _finder;
         private SettingsPage _settings;
+        private HistoryPage _history;
         private bool _settingsWasOpen;
         // 灵敏度文案只在 Start 与设置页关闭后的下一帧构建一次（含 DPI 与双游戏换算）
         private string _sensitivityText = string.Empty;
@@ -40,6 +41,7 @@ namespace FPSFind.UI
             _runner = FindObjectOfType<TaskRunner>();
             _finder = FindObjectOfType<FinderController>();
             _settings = FindObjectOfType<SettingsPage>();
+            _history = FindObjectOfType<HistoryPage>();
             ReloadSensitivity();
         }
 
@@ -68,6 +70,7 @@ namespace FPSFind.UI
             if (_runner == null || _runner.UiSuppressed || _runner.State != TaskState.Idle) return;
             if (_finder != null && _finder.IsActive) return;
             if (_settings != null && _settings.IsOpen) return;
+            if (_history != null && _history.IsOpen) return;
 
             EnsureStyles();
 
@@ -86,7 +89,8 @@ namespace FPSFind.UI
             var quickRect = new Rect(buttonX, buttonY, ActionButtonWidth, ActionButtonHeight);
             var normalRect = new Rect(buttonX, buttonY + ActionButtonHeight + ActionButtonGap, ActionButtonWidth, ActionButtonHeight);
             var trainRect = new Rect(buttonX, buttonY + (ActionButtonHeight + ActionButtonGap) * 2f, ActionButtonWidth, ActionButtonHeight);
-            var settingsRect = new Rect(buttonX, buttonY + (ActionButtonHeight + ActionButtonGap) * 3f, ActionButtonWidth, ActionButtonHeight);
+            var historyRect = new Rect(buttonX, buttonY + (ActionButtonHeight + ActionButtonGap) * 3f, ActionButtonWidth, ActionButtonHeight);
+            var settingsRect = new Rect(buttonX, buttonY + (ActionButtonHeight + ActionButtonGap) * 4f, ActionButtonWidth, ActionButtonHeight);
 
             if (Event.current.type == EventType.Repaint)
             {
@@ -125,6 +129,13 @@ namespace FPSFind.UI
             {
                 _runner.Restart();
             }
+
+            GUI.enabled = _history != null;
+            if (GUI.Button(historyRect, "历史成绩"))
+            {
+                _history.Open();
+            }
+            GUI.enabled = prevEnabled;
 
             GUI.enabled = _settings != null;
             if (GUI.Button(settingsRect, "设置"))

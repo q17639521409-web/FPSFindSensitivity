@@ -65,7 +65,11 @@ namespace FPSFind.Engine
             var profile = PersistenceService.Load<UserProfile>(PersistenceService.ProfilePath);
             var app = PersistenceService.Load<AppSettings>(PersistenceService.SettingsPath);
             Dpi = app.dpi > 0 ? app.dpi : 800;
-            BaseCmPer360 = profile.currentCmPer360 > 0 ? (float)profile.currentCmPer360 : 51.95f;
+            // 基线回退链：历史最新 chosenCmPer360 → 档案 currentCmPer360 → 51.95（ARCHITECTURE §4）
+            var history = PersistenceService.Load<HistoryData>(PersistenceService.HistoryPath);
+            double baseline = HistoryAnalysis.LatestChosenCmPer360(history);
+            if (baseline <= 0) baseline = profile.currentCmPer360;
+            BaseCmPer360 = baseline > 0 ? (float)baseline : 51.95f;
 
             IsQuick = quick;
             _settings = quick ? PsaEngine.Quick : PsaEngine.Normal;
@@ -134,7 +138,8 @@ namespace FPSFind.Engine
                 centerCmPer360 = BaseCmPer360,
                 lowCmPer360 = FinalLow,
                 highCmPer360 = FinalHigh,
-                chosenCmPer360 = BaseCmPer360
+                chosenCmPer360 = BaseCmPer360,
+                playedCmPer360 = BaseCmPer360
             });
             PersistenceService.Save(history, PersistenceService.HistoryPath);
 

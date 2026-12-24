@@ -54,6 +54,7 @@ namespace FPSFind.Engine.Editor
             hudGo.AddComponent<FPSFind.UI.FinderPage>();
             hudGo.AddComponent<FPSFind.UI.HomePage>();
             hudGo.AddComponent<FPSFind.UI.SettingsPage>();
+            hudGo.AddComponent<FPSFind.UI.HistoryPage>();
 
             // 占位靶材质存为资产，保证场景保存后引用不丢失
             var targetMaterial = GetOrCreateTargetMaterial();
@@ -106,6 +107,12 @@ namespace FPSFind.Engine.Editor
             finderSo.FindProperty("_runner").objectReferenceValue = runner;
             finderSo.FindProperty("_look").objectReferenceValue = look;
             finderSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var historyWriter = taskGo.AddComponent<TrainingHistoryWriter>();
+            var hwSo = new SerializedObject(historyWriter);
+            hwSo.FindProperty("_runner").objectReferenceValue = runner;
+            hwSo.FindProperty("_finder").objectReferenceValue = finder;
+            hwSo.ApplyModifiedPropertiesWithoutUndo();
 
             EnsureFolder("Assets/_Project", "Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);

@@ -97,6 +97,8 @@ namespace FPSFind.Pure
         public double highCmPer360;
         /// <summary>用户最终选定 cm/360；未选填 0。</summary>
         public double chosenCmPer360;
+        /// <summary>本局实际使用的 cm/360（训练局=当前设置换算值；查找局=基线）；0=未知。</summary>
+        public double playedCmPer360;
     }
 
     /// <summary>历史数据根对象（history.json）。</summary>

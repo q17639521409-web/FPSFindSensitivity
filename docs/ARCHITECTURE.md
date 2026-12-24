@@ -10,7 +10,8 @@ Pure（纯逻辑，禁止引用 UnityEngine）
 ├─ GameProfiles      游戏 yaw 常量与推荐 FOV（M1 先做 CS2/Valorant）
 ├─ PsaEngine         PSA 轮次调度与收敛（输入配置+用户选择，输出区间）
 ├─ MetricsAnalyzer   落点偏移/过冲/欠冲/到位时间统计（输入轨迹采样数据）
-└─ DataModels        Settings/UserProfile/SessionRecord POCO + JSON 序列化
+├─ DataModels        Settings/UserProfile/SessionRecord POCO + JSON 序列化
+└─ HistoryAnalysis   历史统计（最新选定/最新区间/近期命中率/最高分，M1-12a）
 
 Engine（引擎层，可引用 Pure）
 ├─ InputService      Input System 原始鼠标增量采集
@@ -18,7 +19,8 @@ Engine（引擎层，可引用 Pure）
 ├─ TargetSystem      靶子生成/运动/命中判定（含落点记录）
 ├─ TaskRunner        按 TaskDefinition(ScriptableObject) 驱动单局任务
 ├─ FinderController  PSA 流程编排（TaskRunner + PsaEngine + MetricsAnalyzer）
-└─ PersistenceService 本地 JSON 读写（Application.persistentDataPath）
+├─ PersistenceService 本地 JSON 读写（Application.persistentDataPath）
+└─ TrainingHistoryWriter 训练轮末自动写历史（事件驱动，M1-12b）
 
 UI（可引用 Pure + Engine）
 └─ 首页 / 查找选择页 / 设置页 / 训练 HUD / 结果页 / 历史页
@@ -102,7 +104,7 @@ profile.json：
 { "mousepadWidthCm": 45, "mainGame": "cs2", "currentCmPer360": 51.95, "updatedAt": "2026-12-25T00:00:00+08:00" }
 ```
 
-history.json：
+history.json（与 Pure/DataModels.cs 的 SessionRecord 一致，M1-12b 起含 playedCmPer360）：
 ```json
 {
   "sessions": [
@@ -110,14 +112,22 @@ history.json：
       "id": "20261225-001",
       "date": "2026-12-25T00:00:00+08:00",
       "mode": "quick",
-      "metrics": { "accuracy": 0.8, "overshootRate": 0.3, "undershootRate": 0.1, "meanTimeToTargetMs": 450 },
-      "result": { "centerCmPer360": 48.0, "lowCmPer360": 44.4, "highCmPer360": 51.6 },
-      "chosenCmPer360": 47.5
+      "roundName": "PSA查找",
+      "result": { "Shots": 120, "Hits": 96, "Accuracy": 0.8, "Score": 960 },
+      "centerCmPer360": 48.0,
+      "lowCmPer360": 44.4,
+      "highCmPer360": 51.6,
+      "chosenCmPer360": 47.5,
+      "playedCmPer360": 48.0
     }
   ]
 }
 ```
 
+- result 为 SessionResult struct 的 JsonUtility 序列化（完整字段见 SessionResult.cs，示例从简）。
+- 训练局：mode=training、center/low/high/chosen=0、playedCmPer360=本局实际 cm/360；查找局由 FinderController.SaveAndExit 写入。
+- 列表头部最旧、尾部最新；HistoryOps.Append 超 200 条裁剪最旧。
+- 基线回退链（M1-12b 落地）：历史最新 chosenCmPer360 → 档案 currentCmPer360 → 51.95。
 - 读取失败/文件缺失：回退默认值并记录警告，不崩溃。
 - 版本字段后续按需加，M1 从简。
 
