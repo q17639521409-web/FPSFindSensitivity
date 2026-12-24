@@ -7,6 +7,8 @@ namespace FPSFind.UI
     public class Crosshair : MonoBehaviour
     {
         private const float FpsWindowSeconds = 0.25f;
+        // Idle 静态提示：常量字符串，不随帧重建
+        private const string IdleHintText = "按 1/2/3 选择任务：1 静态网格  2 极速单靶  3 大范围甩枪";
         [SerializeField] private Color _color = Color.green;
         [SerializeField] private float _armLength = 6f;
         [SerializeField] private float _thickness = 2f;
@@ -23,6 +25,7 @@ namespace FPSFind.UI
         private int _lastShots = -1;
         private TaskState _lastState = (TaskState)(-1);
         private int _lastSecondsLeft = -1;
+        private string _lastTaskName = string.Empty;
         private string _statsText = string.Empty;
         private int _frameCount;
         private float _fpsTimer;
@@ -78,8 +81,9 @@ namespace FPSFind.UI
             {
                 int secondsLeft = _runner != null ? Mathf.CeilToInt(_runner.TimeLeft) : 0;
                 var state = _runner != null ? _runner.State : TaskState.Idle;
+                string taskName = _runner != null ? _runner.CurrentTaskName : string.Empty;
                 bool runnerChanged = _runner != null &&
-                    (state != _lastState || secondsLeft != _lastSecondsLeft);
+                    (state != _lastState || secondsLeft != _lastSecondsLeft || taskName != _lastTaskName);
 
                 if (_shooting.Hits != _lastHits || _shooting.Shots != _lastShots ||
                     _fpsWindowExpired || runnerChanged)
@@ -88,11 +92,12 @@ namespace FPSFind.UI
                     _lastShots = _shooting.Shots;
                     _lastState = state;
                     _lastSecondsLeft = secondsLeft;
+                    _lastTaskName = taskName;
                     _fpsWindowExpired = false;
 
                     if (_runner != null && _runner.State == TaskState.Running)
                     {
-                        _statsText = $"命中 {_lastHits}/{_lastShots} | FPS {_fps} | 剩余 {secondsLeft}s";
+                        _statsText = $"[{taskName}] 命中 {_lastHits}/{_lastShots} | FPS {_fps} | 剩余 {secondsLeft}s";
                     }
                     else if (_runner != null && _runner.State == TaskState.Finished)
                     {
@@ -101,8 +106,8 @@ namespace FPSFind.UI
                     }
                     else
                     {
-                        // 无 Runner（或 Runner 尚在 Idle）：保持现状文案
-                        _statsText = $"命中 {_lastHits}/{_lastShots} | FPS {_fps}";
+                        // Idle / 无 Runner：静态选任务提示，常量赋值零分配
+                        _statsText = IdleHintText;
                     }
                 }
             }

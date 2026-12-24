@@ -1,3 +1,4 @@
+using FPSFind.Pure;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -10,6 +11,8 @@ namespace FPSFind.Engine.Editor
         private const string ScenePath = "Assets/_Project/Scenes/AimArena.unity";
         private const string MaterialPath = "Assets/_Project/Art/TargetPlaceholder.mat";
         private const string TaskAssetPath = "Assets/_Project/Settings/StaticGrid.asset";
+        private const string RapidSingleAssetPath = "Assets/_Project/Settings/RapidSingle.asset";
+        private const string WideFlickAssetPath = "Assets/_Project/Settings/WideFlick.asset";
 
         [MenuItem("FPSFind/Create Aim Arena Scene")]
         public static void CreateAimArena()
@@ -39,7 +42,7 @@ namespace FPSFind.Engine.Editor
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 200f;
             cameraGo.AddComponent<AudioListener>();
-            cameraGo.AddComponent<MouseInputService>();
+            var input = cameraGo.AddComponent<MouseInputService>();
             cameraGo.AddComponent<PlayerLook>();
             var shooting = cameraGo.AddComponent<Shooting>();
             cameraGo.AddComponent<PerformanceSettings>();
@@ -52,10 +55,13 @@ namespace FPSFind.Engine.Editor
 
             // 靶子不再手摆：由 TargetSpawner 运行时按配置建池生成
             var definition = GetOrCreateTaskDefinition();
+            var rapidSingle = GetOrCreateRapidSingleDefinition();
+            var wideFlick = GetOrCreateWideFlickDefinition();
             var taskGo = new GameObject("TaskManager");
             var spawner = taskGo.AddComponent<TargetSpawner>();
             var spawnerSo = new SerializedObject(spawner);
             spawnerSo.FindProperty("_targetMaterial").objectReferenceValue = targetMaterial;
+            spawnerSo.FindProperty("_poolCapacity").intValue = 3;
             spawnerSo.ApplyModifiedPropertiesWithoutUndo();
 
             var recorder = taskGo.AddComponent<MetricsRecorder>();
@@ -66,6 +72,12 @@ namespace FPSFind.Engine.Editor
             var runner = taskGo.AddComponent<TaskRunner>();
             var runnerSo = new SerializedObject(runner);
             runnerSo.FindProperty("_definition").objectReferenceValue = definition;
+            var definitionsProp = runnerSo.FindProperty("_definitions");
+            definitionsProp.arraySize = 3;
+            definitionsProp.GetArrayElementAtIndex(0).objectReferenceValue = definition;
+            definitionsProp.GetArrayElementAtIndex(1).objectReferenceValue = rapidSingle;
+            definitionsProp.GetArrayElementAtIndex(2).objectReferenceValue = wideFlick;
+            runnerSo.FindProperty("_input").objectReferenceValue = input;
             runnerSo.FindProperty("_spawner").objectReferenceValue = spawner;
             runnerSo.FindProperty("_shooting").objectReferenceValue = shooting;
             runnerSo.FindProperty("_recorder").objectReferenceValue = recorder;
@@ -95,6 +107,36 @@ namespace FPSFind.Engine.Editor
             EnsureFolder("Assets/_Project", "Settings");
             var definition = ScriptableObject.CreateInstance<TaskDefinition>();
             AssetDatabase.CreateAsset(definition, TaskAssetPath);
+            return definition;
+        }
+
+        private static TaskDefinition GetOrCreateRapidSingleDefinition()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TaskDefinition>(RapidSingleAssetPath);
+            if (existing != null) return existing;
+
+            EnsureFolder("Assets/_Project", "Settings");
+            var definition = ScriptableObject.CreateInstance<TaskDefinition>();
+            definition.taskName = "极速单靶";
+            definition.mode = TaskMode.RapidSingle;
+            definition.simultaneousTargets = 1;
+            definition.rapidLifetime = 1.5f;
+            AssetDatabase.CreateAsset(definition, RapidSingleAssetPath);
+            return definition;
+        }
+
+        private static TaskDefinition GetOrCreateWideFlickDefinition()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TaskDefinition>(WideFlickAssetPath);
+            if (existing != null) return existing;
+
+            EnsureFolder("Assets/_Project", "Settings");
+            var definition = ScriptableObject.CreateInstance<TaskDefinition>();
+            definition.taskName = "大范围甩枪";
+            definition.mode = TaskMode.WideFlick;
+            definition.simultaneousTargets = 1;
+            definition.flickEdgeJitter = 1f;
+            AssetDatabase.CreateAsset(definition, WideFlickAssetPath);
             return definition;
         }
 

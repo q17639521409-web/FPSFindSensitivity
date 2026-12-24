@@ -9,11 +9,14 @@ namespace FPSFind.Engine
         private const int MaxAttempts = 32;
 
         [SerializeField] private Material _targetMaterial;
+        [SerializeField] private int _poolCapacity = 3;
 
         // rng 与占位缓冲建池时分配一次后复用，重生路径零 GC
         private readonly System.Random _rng = new System.Random();
         private float[] _occX;
         private float[] _occY;
+        // WideFlick 首靶在左，每次摆位后左右翻转
+        private bool _flickLeft = true;
 
         /// <summary>靶子对象池（首次建池后固定不变）。</summary>
         public Target[] Pool { get; private set; }
@@ -23,7 +26,7 @@ namespace FPSFind.Engine
         {
             if (Pool == null)
             {
-                Pool = new Target[def.simultaneousTargets];
+                Pool = new Target[_poolCapacity];
                 for (int i = 0; i < Pool.Length; i++)
                 {
                     // 球体自带 SphereCollider，观感各向同性，转视角时 apparent 大小更稳定
@@ -42,7 +45,8 @@ namespace FPSFind.Engine
             {
                 Pool[i].gameObject.SetActive(false);
             }
-            for (int i = 0; i < Pool.Length; i++)
+            int activeCount = Mathf.Min(def.simultaneousTargets, _poolCapacity);
+            for (int i = 0; i < activeCount; i++)
             {
                 PlaceWithSampling(Pool[i], def);
                 Pool[i].gameObject.SetActive(true);
@@ -67,22 +71,33 @@ namespace FPSFind.Engine
 
         private void PlaceWithSampling(Target t, TaskDefinition def)
         {
-            int n = 0;
-            for (int i = 0; i < Pool.Length; i++)
+            float x, y;
+            if (def.mode == TaskMode.WideFlick)
             {
-                var p = Pool[i];
-                if (p != t && p.gameObject.activeSelf)
-                {
-                    var pos = p.transform.position;
-                    _occX[n] = pos.x;
-                    _occY[n] = pos.y;
-                    n++;
-                }
+                // 单靶无重叠顾虑：左右边缘交替出生，无需拒绝采样
+                x = FlickSpawn.NextX(def.spawnMinX, def.spawnMaxX, def.flickEdgeJitter, _flickLeft, _rng);
+                y = def.spawnMinY + (float)_rng.NextDouble() * (def.spawnMaxY - def.spawnMinY);
+                _flickLeft = !_flickLeft;
             }
+            else
+            {
+                int n = 0;
+                for (int i = 0; i < Pool.Length; i++)
+                {
+                    var p = Pool[i];
+                    if (p != t && p.gameObject.activeSelf)
+                    {
+                        var pos = p.transform.position;
+                        _occX[n] = pos.x;
+                        _occY[n] = pos.y;
+                        n++;
+                    }
+                }
 
-            // 32 次尝试全失败概率极低；失败时接受最后候选兜底，保证重生同帧完成、不阻塞
-            SpawnSampler.TrySample(def.spawnMinX, def.spawnMaxX, def.spawnMinY, def.spawnMaxY,
-                def.targetDiameter * 1.5f, _occX, _occY, n, MaxAttempts, _rng, out float x, out float y);
+                // 32 次尝试全失败概率极低；失败时接受最后候选兜底，保证重生同帧完成、不阻塞
+                SpawnSampler.TrySample(def.spawnMinX, def.spawnMaxX, def.spawnMinY, def.spawnMaxY,
+                    def.targetDiameter * 1.5f, _occX, _occY, n, MaxAttempts, _rng, out x, out y);
+            }
 
             var tr = t.transform;
             tr.position = new Vector3(x, y, -def.spawnDistance);

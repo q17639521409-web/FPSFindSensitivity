@@ -13,16 +13,21 @@ namespace FPSFind.Engine
             return mouse == null ? Vector2.zero : mouse.delta.ReadValue();
         }
 
+        /// <summary>设置光标锁定（训练时锁，结算/待选时解锁）。</summary>
+        public void SetLocked(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
         private void OnEnable()
         {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            SetLocked(true);
         }
 
         private void OnDisable()
         {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            SetLocked(false);
         }
     }
 }

@@ -131,6 +131,21 @@ namespace FPSFind.Engine
             _counts[slot] = 0;
         }
 
+        /// <summary>靶子过期/非命中重生：丢弃该靶缓冲，不计入任何指标。零 GC。</summary>
+        public void DiscardTarget(Target t)
+        {
+            if (_pool == null || _counts == null) return;
+
+            for (int i = 0; i < _pool.Length; i++)
+            {
+                if (_pool[i] == t)
+                {
+                    _counts[i] = 0;
+                    return;
+                }
+            }
+        }
+
         /// <summary>会话结束：聚合比率与平均落点（0 局则全 0）。</summary>
         public void EndSession()
         {

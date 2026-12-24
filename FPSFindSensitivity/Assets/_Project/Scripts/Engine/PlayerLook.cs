@@ -54,6 +54,8 @@ namespace FPSFind.Engine
 
         private void Update()
         {
+            // 光标解锁（待选/结算）时不转视角
+            if (Cursor.lockState != CursorLockMode.Locked) return;
             if (_input == null) return;
 
             Vector2 delta = _input.ReadDelta();

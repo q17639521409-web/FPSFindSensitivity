@@ -1,5 +1,6 @@
 using FPSFind.Pure;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace FPSFind.Engine
 {
@@ -10,6 +11,8 @@ namespace FPSFind.Engine
     public class TaskRunner : MonoBehaviour
     {
         [SerializeField] private TaskDefinition _definition;
+        [SerializeField] private TaskDefinition[] _definitions;   // 可选任务列表（1/2/3 对应下标 0/1/2）
+        [SerializeField] private MouseInputService _input;
         [SerializeField] private TargetSpawner _spawner;
         [SerializeField] private Shooting _shooting;
         [SerializeField] private MetricsRecorder _recorder;
@@ -23,20 +26,48 @@ namespace FPSFind.Engine
         /// <summary>结算数据（Finished 后有效）。</summary>
         public SessionResult Result { get; private set; }
 
+        /// <summary>当前任务名（未选择任务时为空串）。</summary>
+        public string CurrentTaskName => _definition != null ? _definition.taskName : string.Empty;
+
         private float _endTime;
         // 会话内命中用自有计数：到位时间需要逐次累计，Shooting 只给总数
         private int _hits;
         private float _sumTimeToHit;
+        private int _expired;
 
         private void Start()
         {
-            // M1 调试期 Play 即自动开局；后续由 UI 触发 Begin
+            // Play 进入待选：解锁光标，等键盘 1/2/3 选任务开局
+            _input.SetLocked(false);
+        }
+
+        /// <summary>选择任务并开局（下标越界直接 return）。</summary>
+        public void SelectAndBegin(int index)
+        {
+            if (_definitions == null || index < 0 || index >= _definitions.Length) return;
+            _definition = _definitions[index];
             Begin();
+        }
+
+        /// <summary>以当前任务再来一局（Running 中调用直接 return）。</summary>
+        public void Restart()
+        {
+            if (State == TaskState.Running) return;
+            Begin();
+        }
+
+        /// <summary>结算后返回待选（仅 Finished 有效）：隐藏靶子、State=Idle、光标保持解锁。</summary>
+        public void BackToIdle()
+        {
+            if (State != TaskState.Finished) return;
+            _spawner.DespawnAll();
+            State = TaskState.Idle;
         }
 
         /// <summary>开始一局：清零统计、启用射击、摆出靶子并进入倒计时。</summary>
         public void Begin()
         {
+            _input.SetLocked(true);
             _shooting.ResetStats();
             _shooting.SetEnabled(true);
             _spawner.SpawnAll(_definition);
@@ -52,6 +83,7 @@ namespace FPSFind.Engine
 
             _hits = 0;
             _sumTimeToHit = 0f;
+            _expired = 0;
             _endTime = Time.time + _definition.sessionDuration;
             TimeLeft = _definition.sessionDuration;
             State = TaskState.Running;
@@ -59,9 +91,31 @@ namespace FPSFind.Engine
 
         private void Update()
         {
-            if (State != TaskState.Running) return;
+            if (State == TaskState.Idle || State == TaskState.Finished)
+            {
+                // 待选/结算：键盘 1/2/3 事件式选任务（越界由 SelectAndBegin 兜底）
+                var keyboard = Keyboard.current;
+                if (keyboard == null) return;
+                if (keyboard.digit1Key.wasPressedThisFrame) SelectAndBegin(0);
+                else if (keyboard.digit2Key.wasPressedThisFrame) SelectAndBegin(1);
+                else if (keyboard.digit3Key.wasPressedThisFrame) SelectAndBegin(2);
+                return;
+            }
 
             TimeLeft = Mathf.Max(0f, _endTime - Time.time);
+
+            // RapidSingle 过期检查：每帧一次浮点比较，过期重生同帧、零 GC
+            if (_definition.mode == TaskMode.RapidSingle)
+            {
+                var pool = _spawner.Pool;
+                if (Time.time - pool[0].SpawnedAt >= _definition.rapidLifetime)
+                {
+                    _expired++;
+                    if (_recorder != null) _recorder.DiscardTarget(pool[0]);
+                    _spawner.Respawn(pool[0], _definition);
+                }
+            }
+
             if (_recorder != null) _recorder.SampleFrame(_spawner.Pool, Time.time);
             if (TimeLeft <= 0f)
             {
@@ -81,6 +135,7 @@ namespace FPSFind.Engine
 
         private void Finish()
         {
+            _input.SetLocked(false);
             _shooting.SetEnabled(false);
             _spawner.DespawnAll();
 
@@ -98,7 +153,8 @@ namespace FPSFind.Engine
                 Accuracy = TaskScoring.Accuracy(_shooting.Shots, _shooting.Hits),
                 Score = TaskScoring.Score(_shooting.Shots, _shooting.Hits),
                 AvgTimeToHitMs = _hits > 0 ? _sumTimeToHit / _hits * 1000 : 0,
-                DurationSeconds = _definition.sessionDuration
+                DurationSeconds = _definition.sessionDuration,
+                ExpiredTargets = _expired
             };
             if (_recorder != null)
             {
