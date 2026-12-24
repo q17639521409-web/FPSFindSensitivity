@@ -8,7 +8,7 @@ namespace FPSFind.UI
     {
         private const float FpsWindowSeconds = 0.25f;
         // Idle 静态提示：常量字符串，不随帧重建
-        private const string IdleHintText = "按 1/2/3 选择任务：1 静态网格  2 极速单靶  3 大范围甩枪";
+        private const string IdleHintText = "按 空格 开始一轮：静态网格 → 极速单靶 → 大范围甩枪";
         [SerializeField] private Color _color = Color.green;
         [SerializeField] private float _armLength = 6f;
         [SerializeField] private float _thickness = 2f;
@@ -100,7 +100,7 @@ namespace FPSFind.UI
 
                     if (_runner != null && _runner.State == TaskState.Running)
                     {
-                        _statsText = $"[{taskName}] 命中 {_lastHits}/{_lastShots} | FPS {_fps} | 剩余 {secondsLeft}s";
+                        _statsText = $"[{_runner.CurrentSegmentIndex + 1}/{_runner.SegmentCount} {taskName}] 命中 {_lastHits}/{_lastShots} | FPS {_fps} | 剩余 {secondsLeft}s";
                     }
                     else if (_runner != null && _runner.State == TaskState.Finished)
                     {
@@ -109,7 +109,7 @@ namespace FPSFind.UI
                     }
                     else
                     {
-                        // Idle / 无 Runner：静态选任务提示，常量赋值零分配
+                        // Idle / 无 Runner：静态开局提示，常量赋值零分配
                         _statsText = IdleHintText;
                     }
                 }

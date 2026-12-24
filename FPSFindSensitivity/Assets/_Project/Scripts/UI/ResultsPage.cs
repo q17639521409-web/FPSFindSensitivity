@@ -45,8 +45,17 @@ namespace FPSFind.UI
 
             if (!_built)
             {
-                _blocks = ResultAdvisor.Build(_runner.Result);
-                _title = $"本局结算 · {_runner.CurrentTaskName}";
+                // 每轮一次的临时数组（非热路径，允许分配）：分段成绩来自 TaskRunner 预分配缓冲
+                int segCount = _runner.SegmentCount;
+                var segs = new SessionResult[segCount];
+                var names = new string[segCount];
+                for (int i = 0; i < segCount; i++)
+                {
+                    segs[i] = _runner.GetSegmentResult(i);
+                    names[i] = _runner.GetSegmentName(i);
+                }
+                _blocks = ResultAdvisor.BuildRound(_runner.Result, segs, segs.Length, names);
+                _title = $"本轮结算 · {_runner.CurrentRoundName}";
                 _built = true;
             }
 
@@ -54,7 +63,7 @@ namespace FPSFind.UI
 
             // 固定 Rect 布局（不用 GUILayout）：各 EventType 下坐标一致，按钮点击不漂移
             float x = (Screen.width - ColumnWidth) * 0.5f;
-            float cardsHeight = CardHeight * 5f + SuggestionHeight + CardGap * 5f;
+            float cardsHeight = CardHeight * 6f + SuggestionHeight + CardGap * 6f;
             float contentHeight = TitleHeight + CardGap * 2f + cardsHeight + CardGap * 2f + ButtonHeight;
             float y = Mathf.Max(16f, (Screen.height - contentHeight) * 0.5f);
 
@@ -70,6 +79,8 @@ namespace FPSFind.UI
             var undershootRect = new Rect(x, y, ColumnWidth, CardHeight);
             y += CardHeight + CardGap;
             var offsetRect = new Rect(x, y, ColumnWidth, CardHeight);
+            y += CardHeight + CardGap;
+            var segmentRect = new Rect(x, y, ColumnWidth, CardHeight);
             y += CardHeight + CardGap;
             var suggestionRect = new Rect(x, y, ColumnWidth, SuggestionHeight);
             y += SuggestionHeight + CardGap * 2f;
@@ -91,6 +102,7 @@ namespace FPSFind.UI
                 DrawCard(overshootRect, _blocks.OvershootText);
                 DrawCard(undershootRect, _blocks.UndershootText);
                 DrawCard(offsetRect, _blocks.OffsetText);
+                DrawCard(segmentRect, _blocks.SegmentText);
                 GUI.Box(suggestionRect, string.Empty);
                 GUI.Label(suggestionRect, _blocks.Suggestion, _suggestionStyle);
             }

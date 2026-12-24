@@ -1,3 +1,6 @@
+using System;
+using System.Text;
+
 namespace FPSFind.Pure
 {
     /// <summary>结算页分块文案（纯字符串 POCO）。</summary>
@@ -9,6 +12,7 @@ namespace FPSFind.Pure
         public string UndershootText; // 欠冲分析块
         public string OffsetText;     // 落点精度块
         public string Suggestion;     // 综合建议块
+        public string SegmentText;    // 分项目成绩块（仅 BuildRound 填充）
     }
 
     /// <summary>由结算数据生成分块解读与建议。仅在会话结束调用一次（允许字符串分配，非热路径）。</summary>
@@ -33,7 +37,8 @@ namespace FPSFind.Pure
                     OvershootText = "无数据",
                     UndershootText = "无数据",
                     OffsetText = "无数据",
-                    Suggestion = "本局没有射击记录，先打一局再看分析"
+                    Suggestion = "本局没有射击记录，先打一局再看分析",
+                    SegmentText = string.Empty
                 };
             }
 
@@ -47,7 +52,8 @@ namespace FPSFind.Pure
                 UndershootText = $"欠冲率 {r.UndershootRate:P0}" +
                     (r.UndershootRate >= WarnRate ? "——经常停不到位再补枪，灵敏度可能偏低" : "——到位干脆，无明显补枪"),
                 OffsetText = $"平均落点 {r.MeanHitOffset:F2}（0=靶心 1=擦边）" +
-                    (r.MeanHitOffset > OffsetWarn ? "——命中偏边缘，瞄准精度有待提高" : "——命中靠近靶心")
+                    (r.MeanHitOffset > OffsetWarn ? "——命中偏边缘，瞄准精度有待提高" : "——命中靠近靶心"),
+                SegmentText = string.Empty
             };
 
             if (r.ExpiredTargets > 0)
@@ -73,6 +79,30 @@ namespace FPSFind.Pure
                 blocks.Suggestion = "建议：甩枪质量不错，保持当前灵敏度继续巩固";
             }
 
+            return blocks;
+        }
+
+        /// <summary>整轮结算：总体六块 + 分项目成绩行。names 为 null 时用"项目{i+1}"兜底。</summary>
+        public static AdviceBlocks BuildRound(SessionResult overall, SessionResult[] segments, int count, string[] names)
+        {
+            if (segments == null) throw new ArgumentNullException(nameof(segments));
+            if (count <= 0 || count > segments.Length) throw new ArgumentOutOfRangeException(nameof(count));
+
+            var blocks = Build(overall);
+
+            // 仅轮末调用一次，允许字符串分配
+            var sb = new StringBuilder("分项成绩：");
+            for (int i = 0; i < count; i++)
+            {
+                if (i > 0) sb.Append('｜');
+                // names 为 null、长度不足或条目为空时按"项目{i+1}"兜底
+                string name = names != null && i < names.Length && !string.IsNullOrEmpty(names[i])
+                    ? names[i]
+                    : $"项目{i + 1}";
+                var s = segments[i];
+                sb.Append($"{name} 得分{s.Score}（命中率{s.Accuracy:P0}）");
+            }
+            blocks.SegmentText = sb.ToString();
             return blocks;
         }
     }

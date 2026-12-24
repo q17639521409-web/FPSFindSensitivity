@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a31bb95fbe1d3f44a1e0af6f6c183cc, type: 3}
+  m_Name: StandardRound
+  m_EditorClassIdentifier: 
+  roundName: "\u6807\u51C6\u8F6E"
+  segments:
+  - {fileID: 11400000, guid: 6f74110624e90ff4abbf9cfd69087158, type: 2}
+  - {fileID: 11400000, guid: 559c08b2874d9f84e92a113d29d027a8, type: 2}
+  - {fileID: 11400000, guid: 2a5e12ec2970ae6428bfb0f7518db1f6, type: 2}

@@ -20,7 +20,7 @@ MonoBehaviour:
   spawnMinY: 0.8
   spawnMaxY: 3.2
   spawnDistance: 8
-  sessionDuration: 60
+  sessionDuration: 30
   mode: 2
   rapidLifetime: 1.5
   flickEdgeJitter: 1

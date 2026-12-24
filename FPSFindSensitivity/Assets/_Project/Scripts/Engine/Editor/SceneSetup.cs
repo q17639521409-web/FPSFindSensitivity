@@ -13,6 +13,7 @@ namespace FPSFind.Engine.Editor
         private const string TaskAssetPath = "Assets/_Project/Settings/StaticGrid.asset";
         private const string RapidSingleAssetPath = "Assets/_Project/Settings/RapidSingle.asset";
         private const string WideFlickAssetPath = "Assets/_Project/Settings/WideFlick.asset";
+        private const string RoundAssetPath = "Assets/_Project/Settings/StandardRound.asset";
 
         [MenuItem("FPSFind/Create Aim Arena Scene")]
         public static void CreateAimArena()
@@ -58,6 +59,16 @@ namespace FPSFind.Engine.Editor
             var definition = GetOrCreateTaskDefinition();
             var rapidSingle = GetOrCreateRapidSingleDefinition();
             var wideFlick = GetOrCreateWideFlickDefinition();
+
+            // M1-07 spec 明确授权：三任务时长统一 30s（一轮 90s），新旧资产都显式改写
+            definition.sessionDuration = 30f;
+            EditorUtility.SetDirty(definition);
+            rapidSingle.sessionDuration = 30f;
+            EditorUtility.SetDirty(rapidSingle);
+            wideFlick.sessionDuration = 30f;
+            EditorUtility.SetDirty(wideFlick);
+
+            var round = GetOrCreateStandardRound(definition, rapidSingle, wideFlick);
             var taskGo = new GameObject("TaskManager");
             var spawner = taskGo.AddComponent<TargetSpawner>();
             var spawnerSo = new SerializedObject(spawner);
@@ -72,12 +83,7 @@ namespace FPSFind.Engine.Editor
 
             var runner = taskGo.AddComponent<TaskRunner>();
             var runnerSo = new SerializedObject(runner);
-            runnerSo.FindProperty("_definition").objectReferenceValue = definition;
-            var definitionsProp = runnerSo.FindProperty("_definitions");
-            definitionsProp.arraySize = 3;
-            definitionsProp.GetArrayElementAtIndex(0).objectReferenceValue = definition;
-            definitionsProp.GetArrayElementAtIndex(1).objectReferenceValue = rapidSingle;
-            definitionsProp.GetArrayElementAtIndex(2).objectReferenceValue = wideFlick;
+            runnerSo.FindProperty("_round").objectReferenceValue = round;
             runnerSo.FindProperty("_input").objectReferenceValue = input;
             runnerSo.FindProperty("_spawner").objectReferenceValue = spawner;
             runnerSo.FindProperty("_shooting").objectReferenceValue = shooting;
@@ -139,6 +145,19 @@ namespace FPSFind.Engine.Editor
             definition.flickEdgeJitter = 1f;
             AssetDatabase.CreateAsset(definition, WideFlickAssetPath);
             return definition;
+        }
+
+        private static RoundDefinition GetOrCreateStandardRound(TaskDefinition staticGrid, TaskDefinition rapidSingle, TaskDefinition wideFlick)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<RoundDefinition>(RoundAssetPath);
+            if (existing != null) return existing;
+
+            EnsureFolder("Assets/_Project", "Settings");
+            var round = ScriptableObject.CreateInstance<RoundDefinition>();
+            round.roundName = "标准轮";
+            round.segments = new[] { staticGrid, rapidSingle, wideFlick };
+            AssetDatabase.CreateAsset(round, RoundAssetPath);
+            return round;
         }
 
         private static Material GetOrCreateTargetMaterial()
