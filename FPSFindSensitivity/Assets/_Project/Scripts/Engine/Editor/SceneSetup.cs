@@ -1,0 +1,93 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace FPSFind.Engine.Editor
+{
+    /// <summary>灰盒测试场景 AimArena 的一键生成（支持 batchmode -executeMethod）。</summary>
+    public static class SceneSetup
+    {
+        private const string ScenePath = "Assets/_Project/Scenes/AimArena.unity";
+        private const string MaterialPath = "Assets/_Project/Art/TargetPlaceholder.mat";
+
+        [MenuItem("FPSFind/Create Aim Arena Scene")]
+        public static void CreateAimArena()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // 地面：20×20，顶面位于 y=0
+            CreateCube("Ground", new Vector3(0f, -0.05f, 0f), new Vector3(20f, 0.1f, 20f));
+
+            // 四面墙：高 4、厚 0.5，内表面贴合 20×20 场地边界（±10）
+            CreateCube("Wall_North", new Vector3(0f, 2f, -10.25f), new Vector3(21f, 4f, 0.5f));
+            CreateCube("Wall_South", new Vector3(0f, 2f, 10.25f), new Vector3(21f, 4f, 0.5f));
+            CreateCube("Wall_West", new Vector3(-10.25f, 2f, 0f), new Vector3(0.5f, 4f, 21f));
+            CreateCube("Wall_East", new Vector3(10.25f, 2f, 0f), new Vector3(0.5f, 4f, 21f));
+
+            var lightGo = new GameObject("Directional Light");
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+
+            var cameraGo = new GameObject("PlayerCamera");
+            cameraGo.tag = "MainCamera";
+            cameraGo.transform.position = new Vector3(0f, 1.7f, 0f);
+            var camera = cameraGo.AddComponent<Camera>();
+            camera.fieldOfView = 90f;
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 200f;
+            cameraGo.AddComponent<AudioListener>();
+            cameraGo.AddComponent<MouseInputService>();
+            cameraGo.AddComponent<PlayerLook>();
+
+            // 占位靶材质存为资产，保证场景保存后引用不丢失
+            var targetMaterial = GetOrCreateTargetMaterial();
+            CreateTarget("Target_Center", new Vector3(0f, 1.7f, -8f), targetMaterial);
+            CreateTarget("Target_Left", new Vector3(-4f, 1.7f, -8f), targetMaterial);
+            CreateTarget("Target_Right", new Vector3(4f, 1.7f, -8f), targetMaterial);
+
+            EnsureFolder("Assets/_Project", "Scenes");
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log($"AimArena 场景已生成：{ScenePath}");
+        }
+
+        private static GameObject CreateCube(string name, Vector3 position, Vector3 scale)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.position = position;
+            go.transform.localScale = scale;
+            return go;
+        }
+
+        private static void CreateTarget(string name, Vector3 position, Material material)
+        {
+            var go = CreateCube(name, position, new Vector3(0.5f, 0.5f, 0.5f));
+            go.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        private static Material GetOrCreateTargetMaterial()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            if (existing != null) return existing;
+
+            EnsureFolder("Assets/_Project", "Art");
+            var material = new Material(Shader.Find("Standard"));
+            ColorUtility.TryParseHtmlString("#FF4444", out var red);
+            material.color = red;
+            AssetDatabase.CreateAsset(material, MaterialPath);
+            return material;
+        }
+
+        private static void EnsureFolder(string parent, string name)
+        {
+            var path = parent + "/" + name;
+            if (!AssetDatabase.IsValidFolder(path))
+            {
+                AssetDatabase.CreateFolder(parent, name);
+            }
+        }
+    }
+}

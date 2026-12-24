@@ -24,5 +24,14 @@ namespace FPSFind.Pure
 
             return 360 * 2.54 / (dpi * cmPer360 * yaw);
         }
+
+        /// <summary>每鼠标计数对应的视角度数（deg/count）。</summary>
+        public static double DegreesPerCount(double dpi, double cmPer360)
+        {
+            if (dpi <= 0) throw new ArgumentOutOfRangeException(nameof(dpi));
+            if (cmPer360 <= 0) throw new ArgumentOutOfRangeException(nameof(cmPer360));
+
+            return 360 * 2.54 / (dpi * cmPer360);
+        }
     }
 }

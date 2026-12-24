@@ -1,7 +1,7 @@
 {
   "name": "FPSFind.Engine",
   "rootNamespace": "FPSFind.Engine",
-  "references": ["FPSFind.Pure"],
+  "references": ["FPSFind.Pure", "Unity.InputSystem"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

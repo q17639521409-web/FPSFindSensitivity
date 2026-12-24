@@ -27,6 +27,7 @@ UI（可引用 Pure + Engine）
 依赖规则（asmdef 强制）：
 - Pure 不引用任何引擎程序集（`noEngineReferences: true`），可被 EditMode 单测直接覆盖。
 - Engine → Pure；UI → Pure + Engine；禁止反向引用、禁止循环。
+- **asmdef 不自动引用包程序集**：Engine 的 references 必须含 `Unity.InputSystem`（Input System 包的 asmdef 名），用到其他包时同理显式添加。
 - UI 不直接写文件，一律走 PersistenceService。
 
 ## 2. 目录与程序集

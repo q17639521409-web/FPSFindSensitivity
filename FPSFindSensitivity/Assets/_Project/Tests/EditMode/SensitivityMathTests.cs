@@ -63,5 +63,39 @@ namespace FPSFind.Tests.EditMode
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => SensitivityMath.SensitivityFromCmPer360(800, 51.95, 0));
         }
+
+        // CS2 锚点：800 DPI × 51.95 cm/360 → 0.022 deg/count，容差 1e-4（spec M1-01）
+        [Test]
+        public void DegreesPerCount_Cs2Anchor_Returns0Point022()
+        {
+            Assert.AreEqual(0.022, SensitivityMath.DegreesPerCount(800, 51.95), 1e-4);
+        }
+
+        // Valorant 锚点：800 DPI × 46.66 cm/360 → 0.0245 deg/count，容差 1e-4（spec M1-01）
+        [Test]
+        public void DegreesPerCount_ValorantAnchor_Returns0Point0245()
+        {
+            Assert.AreEqual(0.0245, SensitivityMath.DegreesPerCount(800, 46.66), 1e-4);
+        }
+
+        // 往返一致性：CmPer360 → DegreesPerCount 应还原 yaw 0.022，浮点误差远小于 1e-9
+        [Test]
+        public void DegreesPerCount_RoundTrip_MatchesYaw()
+        {
+            double cm = SensitivityMath.CmPer360(800, 1.0, 0.022);
+            Assert.AreEqual(0.022, SensitivityMath.DegreesPerCount(800, cm), 1e-9);
+        }
+
+        [Test]
+        public void DegreesPerCount_ZeroDpi_ThrowsArgumentOutOfRangeException()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => SensitivityMath.DegreesPerCount(0, 51.95));
+        }
+
+        [Test]
+        public void DegreesPerCount_NegativeCmPer360_ThrowsArgumentOutOfRangeException()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => SensitivityMath.DegreesPerCount(800, -51.95));
+        }
     }
 }
