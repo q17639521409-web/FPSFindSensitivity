@@ -163,3 +163,4 @@ Finder   PSA 流程控制器：快速/正常双模式配置，复用任务层标
 - 2026-12-24 23:43：用户补充产品需求（落点多维分析、区间输出、过冲/欠冲提示、快速/正常双模式、历史档案跨次收敛），已纳入第 4 节与 M1；M1 形态随之确定。
 - 2026-12-24 23:50：用户补充 UI 需求（首页导航跳转、设置页：游戏配置先做 CS2/Valorant、准心样式、小球颜色），已纳入 4.6/4.7 与 M1/M2。
 - 2026-12-25 00:00：确定分工——总设计师（本 agent）只写设计与 spec、派单、审查，不写代码；实现由子 agent 完成，模型指定 Deepseek v4.1-flash。建立 docs/ARCHITECTURE.md、docs/CONVENTIONS.md、docs/specs/M0-01-工程准备.md；M0 派单实现。
+- 2026-12-25 00:10：M0 由子 agent（Deepseek v4.1-flash，环境可用已验证）实现、设计师审查通过并提交：inputsystem 1.7.0 已从 packages.tuanjie.cn 解析、activeInputHandler=2（Both）、4 个 asmdef + SensitivityMath + 9 个冒烟单测 + .editorconfig。**单测尚未运行**：编辑器占用工程无法 batchmode；待用户重启编辑器（输入设置生效）后在 Test Runner 跑 EditMode 验证。M0 验收差这一步。
