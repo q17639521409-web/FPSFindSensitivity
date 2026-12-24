@@ -41,6 +41,7 @@ namespace FPSFind.Engine.Editor
             cameraGo.AddComponent<MouseInputService>();
             cameraGo.AddComponent<PlayerLook>();
             cameraGo.AddComponent<Shooting>();
+            cameraGo.AddComponent<PerformanceSettings>();
 
             var hudGo = new GameObject("HUD");
             hudGo.AddComponent<FPSFind.UI.Crosshair>();

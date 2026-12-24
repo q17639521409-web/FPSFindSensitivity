@@ -3,9 +3,10 @@ using UnityEngine;
 
 namespace FPSFind.UI
 {
-    /// <summary>M1 临时 OnGUI 准心 + 命中闪白 + 左上角命中统计；M1-05 将替换为 uGUI。</summary>
+    /// <summary>M1 临时 OnGUI 准心 + 命中闪白 + 左上角命中/FPS 统计；M1-05 将替换为 uGUI。</summary>
     public class Crosshair : MonoBehaviour
     {
+        private const float FpsWindowSeconds = 0.25f;
         [SerializeField] private Color _color = Color.green;
         [SerializeField] private float _armLength = 6f;
         [SerializeField] private float _thickness = 2f;
@@ -15,10 +16,14 @@ namespace FPSFind.UI
 
         private Shooting _shooting;
         private float _flashTimer;
-        // 缓存上次计数，仅变化时重建统计字符串，避免每帧拼接分配
+        // 缓存上次计数，仅计数变化或 FPS 窗口到期时重建统计字符串，避免每帧拼接分配
         private int _lastHits = -1;
         private int _lastShots = -1;
         private string _statsText = string.Empty;
+        private int _frameCount;
+        private float _fpsTimer;
+        private int _fps;
+        private bool _fpsWindowExpired;
 
         private void Start()
         {
@@ -48,17 +53,29 @@ namespace FPSFind.UI
             {
                 _flashTimer = Mathf.Max(0f, _flashTimer - Time.deltaTime);
             }
+
+            _frameCount++;
+            _fpsTimer += Time.deltaTime;
+            if (_fpsTimer >= FpsWindowSeconds)
+            {
+                _fps = Mathf.RoundToInt(_frameCount / _fpsTimer);
+                _frameCount = 0;
+                _fpsTimer = 0f;
+                _fpsWindowExpired = true;
+            }
         }
 
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
 
-            if (_shooting != null && (_shooting.Hits != _lastHits || _shooting.Shots != _lastShots))
+            if (_shooting != null &&
+                (_shooting.Hits != _lastHits || _shooting.Shots != _lastShots || _fpsWindowExpired))
             {
                 _lastHits = _shooting.Hits;
                 _lastShots = _shooting.Shots;
-                _statsText = $"命中 {_lastHits}/{_lastShots}";
+                _fpsWindowExpired = false;
+                _statsText = $"命中 {_lastHits}/{_lastShots} | FPS {_fps}";
             }
 
             float cx = Screen.width * 0.5f;

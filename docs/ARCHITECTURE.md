@@ -124,3 +124,6 @@ history.json：
 
 - 输入/相机热路径禁止逐帧 GC 分配（Update 内不用 LINQ、不 new 集合）。
 - 帧率目标：灰盒场景 240 FPS+ 稳定；输入不做平滑。
+- 运行时画面基准（PerformanceSettings，M1-02b 起）：垂直同步默认**关**、帧率默认**不限**（targetFrameRate=-1）、MSAA 4x；
+  不依赖 QualitySettings 档位默认值（Ultra 档 vSyncCount=1 会锁帧）。设置页后续接管这三个开关。
+- 拖影排查顺序：Windows 输出刷新率（用户 600Hz 屏须系统设 600Hz）→ 游戏 FPS（HUD 有计数）→ 垂直同步/帧率上限。
