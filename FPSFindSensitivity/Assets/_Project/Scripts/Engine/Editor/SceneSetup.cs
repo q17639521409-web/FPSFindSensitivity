@@ -33,12 +33,17 @@ namespace FPSFind.Engine.Editor
             cameraGo.tag = "MainCamera";
             cameraGo.transform.position = new Vector3(0f, 1.7f, 0f);
             var camera = cameraGo.AddComponent<Camera>();
-            camera.fieldOfView = 90f;
+            // 106° 水平 FOV @16:9 的等效垂直初始值，运行时由 PlayerLook 按实际宽高比换算
+            camera.fieldOfView = 73.74f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 200f;
             cameraGo.AddComponent<AudioListener>();
             cameraGo.AddComponent<MouseInputService>();
             cameraGo.AddComponent<PlayerLook>();
+            cameraGo.AddComponent<Shooting>();
+
+            var hudGo = new GameObject("HUD");
+            hudGo.AddComponent<FPSFind.UI.Crosshair>();
 
             // 占位靶材质存为资产，保证场景保存后引用不丢失
             var targetMaterial = GetOrCreateTargetMaterial();
@@ -64,8 +69,13 @@ namespace FPSFind.Engine.Editor
 
         private static void CreateTarget(string name, Vector3 position, Material material)
         {
-            var go = CreateCube(name, position, new Vector3(0.5f, 0.5f, 0.5f));
+            // 球体自带 SphereCollider，观感各向同性，转视角时 apparent 大小更稳定
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = name;
+            go.transform.position = position;
+            go.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
             go.GetComponent<Renderer>().sharedMaterial = material;
+            go.AddComponent<Target>();
         }
 
         private static Material GetOrCreateTargetMaterial()

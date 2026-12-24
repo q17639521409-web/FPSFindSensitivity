@@ -1,7 +1,7 @@
 {
   "name": "FPSFind.Engine.Editor",
   "rootNamespace": "FPSFind.Engine.Editor",
-  "references": ["FPSFind.Engine"],
+  "references": ["FPSFind.Engine", "FPSFind.UI"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

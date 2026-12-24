@@ -58,6 +58,13 @@ sensitivity = 360 * 2.54 / (dpi * cmPer360 * yaw)
 - 参数非法（dpi/sens/yaw ≤ 0）抛 ArgumentOutOfRangeException。
 - 锚点数值作为单测夹具，误差容差 0.01 cm。
 
+## 3.5 FOV 约定（M1-02 起）
+
+- 对外语义一律**水平 FOV**（对齐 CS2/Valorant 设置习惯）；Unity Camera.fieldOfView 是垂直值，运行时换算：
+  `vFov = 2 * atan( tan(hFov/2) / aspect )`（FovMath.HorizontalToVerticalFov，Pure 层）。
+- 默认水平 106°（CS2 fov_desired 90 @4:3 在 16:9 的等效值）；锚点：106.26°@16:9 → 垂直 73.74°，103°@16:9 → 70.53°（Valorant）。
+- 宽高比变化时自动重算。settings.json 的 fov 字段按水平语义解释。
+
 ## 4. PSA 配置（默认值，全部可配）
 
 ```

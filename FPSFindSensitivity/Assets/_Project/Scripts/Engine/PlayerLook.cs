@@ -8,14 +8,18 @@ namespace FPSFind.Engine
     {
         [SerializeField] private float _dpi = 800f;
         [SerializeField] private float _cmPer360 = 51.95f;
-        [SerializeField] private float _verticalFov = 90f;
+        [SerializeField] private float _horizontalFov = 106f;
         [SerializeField] private float _pitchLimit = 89f;
 
         private MouseInputService _input;
+        private Camera _cam;
         // 缓存换算结果，避免 Update 每帧重复计算
         private float _degreesPerCount;
         private float _yaw;
         private float _pitch;
+        // 仅在宽高比或水平 FOV 变化时重算垂直 FOV
+        private float _lastAspect = -1f;
+        private float _lastHFov = -1f;
 
         /// <summary>更新 DPI 与 cm/360 并缓存 deg/count。</summary>
         public void SetSensitivity(double dpi, double cmPer360)
@@ -25,9 +29,16 @@ namespace FPSFind.Engine
             _cmPer360 = (float)cmPer360;
         }
 
+        /// <summary>设置水平 FOV（钳制到 [10,170]），垂直 FOV 由宽高比换算。</summary>
+        public void SetHorizontalFov(float hFov)
+        {
+            _horizontalFov = Mathf.Clamp(hFov, 10f, 170f);
+        }
+
         private void Start()
         {
             _input = GetComponent<MouseInputService>();
+            _cam = GetComponent<Camera>();
             SetSensitivity(_dpi, _cmPer360);
         }
 
@@ -37,7 +48,7 @@ namespace FPSFind.Engine
             var cam = GetComponent<Camera>();
             if (cam != null)
             {
-                cam.fieldOfView = _verticalFov;
+                cam.fieldOfView = (float)FovMath.HorizontalToVerticalFov(_horizontalFov, cam.aspect);
             }
         }
 
@@ -50,6 +61,13 @@ namespace FPSFind.Engine
             _pitch -= delta.y * _degreesPerCount;
             _pitch = Mathf.Clamp(_pitch, -_pitchLimit, _pitchLimit);
             transform.localRotation = Quaternion.Euler(_pitch, _yaw, 0f);
+
+            if (_cam != null && (_cam.aspect != _lastAspect || _horizontalFov != _lastHFov))
+            {
+                _cam.fieldOfView = (float)FovMath.HorizontalToVerticalFov(_horizontalFov, _cam.aspect);
+                _lastAspect = _cam.aspect;
+                _lastHFov = _horizontalFov;
+            }
         }
     }
 }
