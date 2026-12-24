@@ -15,11 +15,27 @@ namespace FPSFind.Engine
         private readonly System.Random _rng = new System.Random();
         private float[] _occX;
         private float[] _occY;
+        // 运行时材质一次性实例，改色不污染共享资产
+        private Material _runtimeMaterial;
         // WideFlick 首靶在左，每次摆位后左右翻转
         private bool _flickLeft = true;
 
         /// <summary>靶子对象池（首次建池后固定不变）。</summary>
         public Target[] Pool { get; private set; }
+
+        /// <summary>设置靶子颜色：首次调用实例化运行时材质，之后仅改色并覆盖池内引用（设置变更时调用，非热路径）。</summary>
+        public void SetTargetColor(Color c)
+        {
+            if (_runtimeMaterial == null) _runtimeMaterial = new Material(_targetMaterial);
+            _runtimeMaterial.color = c;
+            if (Pool != null)
+            {
+                for (int i = 0; i < Pool.Length; i++)
+                {
+                    Pool[i].GetComponent<Renderer>().sharedMaterial = _runtimeMaterial;
+                }
+            }
+        }
 
         /// <summary>首次调用建池（一次性分配允许），之后仅重新摆位并激活，全部复用。</summary>
         public void SpawnAll(TaskDefinition def)
@@ -33,7 +49,7 @@ namespace FPSFind.Engine
                     var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     go.name = $"PoolTarget_{i}";
                     go.transform.SetParent(transform, false);
-                    go.GetComponent<Renderer>().sharedMaterial = _targetMaterial;
+                    go.GetComponent<Renderer>().sharedMaterial = _runtimeMaterial != null ? _runtimeMaterial : _targetMaterial;
                     Pool[i] = go.AddComponent<Target>();
                 }
                 _occX = new float[Pool.Length];

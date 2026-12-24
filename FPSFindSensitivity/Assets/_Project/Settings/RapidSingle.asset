@@ -19,7 +19,7 @@ MonoBehaviour:
   spawnMaxX: 6
   spawnMinY: 0.8
   spawnMaxY: 3.2
-  spawnDistance: 8
+  spawnDistance: 7.7
   sessionDuration: 15
   mode: 1
   rapidLifetime: 1.5

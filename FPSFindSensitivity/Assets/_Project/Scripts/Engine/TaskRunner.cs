@@ -30,6 +30,12 @@ namespace FPSFind.Engine
         /// <summary>整轮聚合结算（Finished 后有效）。</summary>
         public SessionResult Result { get; private set; }
 
+        /// <summary>整轮结束事件（State 置为 Finished 之后触发；订阅者可能同帧 Restart，触发点必须是 EndSegment 的最后一条语句）。</summary>
+        public event System.Action RoundFinished;
+
+        /// <summary>为 true 时训练结算页/首页隐藏（PSA 查找期间由 FinderController 置位）。</summary>
+        public bool UiSuppressed { get; set; }
+
         /// <summary>本轮段数。</summary>
         public int SegmentCount => _segCount;
 
@@ -217,6 +223,7 @@ namespace FPSFind.Engine
             _spawner.DespawnAll();
             Result = RoundAggregator.Aggregate(_segmentResults, _segCount);
             State = TaskState.Finished;
+            RoundFinished?.Invoke();
         }
     }
 }

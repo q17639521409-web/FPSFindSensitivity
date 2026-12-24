@@ -21,14 +21,13 @@ namespace FPSFind.Engine.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // 地面：20×20，顶面位于 y=0
-            CreateCube("Ground", new Vector3(0f, -0.05f, 0f), new Vector3(20f, 0.1f, 20f));
-
-            // 四面墙：高 4、厚 0.5，内表面贴合 20×20 场地边界（±10）
-            CreateCube("Wall_North", new Vector3(0f, 2f, -10.25f), new Vector3(21f, 4f, 0.5f));
-            CreateCube("Wall_South", new Vector3(0f, 2f, 10.25f), new Vector3(21f, 4f, 0.5f));
-            CreateCube("Wall_West", new Vector3(-10.25f, 2f, 0f), new Vector3(0.5f, 4f, 21f));
-            CreateCube("Wall_East", new Vector3(10.25f, 2f, 0f), new Vector3(0.5f, 4f, 21f));
+            // 封闭房间：内空间 x∈[-8,8]、z∈[-8,4]、高 5，正面墙 Wall_North 内表面 z=-8
+            CreateCube("Ground", new Vector3(0f, -0.05f, -2f), new Vector3(16.5f, 0.1f, 13f));
+            CreateCube("Ceiling", new Vector3(0f, 5.05f, -2f), new Vector3(16.5f, 0.1f, 13f));
+            CreateCube("Wall_North", new Vector3(0f, 2.5f, -8.25f), new Vector3(16.5f, 5f, 0.5f));
+            CreateCube("Wall_South", new Vector3(0f, 2.5f, 4.25f), new Vector3(16.5f, 5f, 0.5f));
+            CreateCube("Wall_West", new Vector3(-8.25f, 2.5f, -2f), new Vector3(0.5f, 5f, 13f));
+            CreateCube("Wall_East", new Vector3(8.25f, 2.5f, -2f), new Vector3(0.5f, 5f, 13f));
 
             var lightGo = new GameObject("Directional Light");
             var light = lightGo.AddComponent<Light>();
@@ -45,13 +44,16 @@ namespace FPSFind.Engine.Editor
             camera.farClipPlane = 200f;
             cameraGo.AddComponent<AudioListener>();
             var input = cameraGo.AddComponent<MouseInputService>();
-            cameraGo.AddComponent<PlayerLook>();
+            var look = cameraGo.AddComponent<PlayerLook>();
             var shooting = cameraGo.AddComponent<Shooting>();
             cameraGo.AddComponent<PerformanceSettings>();
 
             var hudGo = new GameObject("HUD");
             hudGo.AddComponent<FPSFind.UI.Crosshair>();
             hudGo.AddComponent<FPSFind.UI.ResultsPage>();
+            hudGo.AddComponent<FPSFind.UI.FinderPage>();
+            hudGo.AddComponent<FPSFind.UI.HomePage>();
+            hudGo.AddComponent<FPSFind.UI.SettingsPage>();
 
             // 占位靶材质存为资产，保证场景保存后引用不丢失
             var targetMaterial = GetOrCreateTargetMaterial();
@@ -63,13 +65,18 @@ namespace FPSFind.Engine.Editor
             var gridshot = GetOrCreateGridshotDefinition();
 
             // M1-07b spec 明确授权：四任务时长统一 15s（一轮 60s），新旧资产都显式改写
+            // M1-07c：靶贴正面墙（内表面 z=-8），球心离墙"半径+0.05 间隙"
             definition.sessionDuration = 15f;
+            definition.spawnDistance = 7.7f;
             EditorUtility.SetDirty(definition);
             rapidSingle.sessionDuration = 15f;
+            rapidSingle.spawnDistance = 7.7f;
             EditorUtility.SetDirty(rapidSingle);
             wideFlick.sessionDuration = 15f;
+            wideFlick.spawnDistance = 7.7f;
             EditorUtility.SetDirty(wideFlick);
             gridshot.sessionDuration = 15f;
+            gridshot.spawnDistance = 7.55f;
             EditorUtility.SetDirty(gridshot);
 
             var round = GetOrCreateStandardRound(definition, rapidSingle, wideFlick, gridshot);
@@ -94,6 +101,12 @@ namespace FPSFind.Engine.Editor
             runnerSo.FindProperty("_recorder").objectReferenceValue = recorder;
             runnerSo.ApplyModifiedPropertiesWithoutUndo();
 
+            var finder = taskGo.AddComponent<FinderController>();
+            var finderSo = new SerializedObject(finder);
+            finderSo.FindProperty("_runner").objectReferenceValue = runner;
+            finderSo.FindProperty("_look").objectReferenceValue = look;
+            finderSo.ApplyModifiedPropertiesWithoutUndo();
+
             EnsureFolder("Assets/_Project", "Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
@@ -107,6 +120,8 @@ namespace FPSFind.Engine.Editor
             go.name = name;
             go.transform.position = position;
             go.transform.localScale = scale;
+            // 天花板等房间 cube 不关阴影会挡住平行光，房间全黑；接收阴影保持默认
+            go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
         }
 
