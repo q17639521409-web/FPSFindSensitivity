@@ -25,6 +25,7 @@ FPSFindSensitivity/.codely-cli/
 
 # ============ 工具本地状态 ============
 .workbuddy/
+.cache/
 
 # ============ 系统垃圾 ============
 .DS_Store

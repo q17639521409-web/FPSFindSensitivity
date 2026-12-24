@@ -1,0 +1,118 @@
+# 架构设计（ARCHITECTURE）
+
+> 总设计师维护。实现者子 agent 只读，不得修改。与 PLAN.md 冲突时以 PLAN.md 的决策为准，并报告设计师。
+
+## 1. 模块划分与依赖规则
+
+```
+Pure（纯逻辑，禁止引用 UnityEngine）
+├─ SensitivityMath   cm/360 ↔ 游戏灵敏度换算
+├─ GameProfiles      游戏 yaw 常量与推荐 FOV（M1 先做 CS2/Valorant）
+├─ PsaEngine         PSA 轮次调度与收敛（输入配置+用户选择，输出区间）
+├─ MetricsAnalyzer   落点偏移/过冲/欠冲/到位时间统计（输入轨迹采样数据）
+└─ DataModels        Settings/UserProfile/SessionRecord POCO + JSON 序列化
+
+Engine（引擎层，可引用 Pure）
+├─ InputService      Input System 原始鼠标增量采集
+├─ CameraRig         视角旋转（灵敏度/FOV 生效）
+├─ TargetSystem      靶子生成/运动/命中判定（含落点记录）
+├─ TaskRunner        按 TaskDefinition(ScriptableObject) 驱动单局任务
+├─ FinderController  PSA 流程编排（TaskRunner + PsaEngine + MetricsAnalyzer）
+└─ PersistenceService 本地 JSON 读写（Application.persistentDataPath）
+
+UI（可引用 Pure + Engine）
+└─ 首页 / 查找选择页 / 设置页 / 训练 HUD / 结果页 / 历史页
+```
+
+依赖规则（asmdef 强制）：
+- Pure 不引用任何引擎程序集（`noEngineReferences: true`），可被 EditMode 单测直接覆盖。
+- Engine → Pure；UI → Pure + Engine；禁止反向引用、禁止循环。
+- UI 不直接写文件，一律走 PersistenceService。
+
+## 2. 目录与程序集
+
+```
+FPSFindSensitivity/Assets/_Project/
+├─ Scripts/Pure/     FPSFind.Pure.asmdef
+├─ Scripts/Engine/   FPSFind.Engine.asmdef
+├─ Scripts/UI/       FPSFind.UI.asmdef
+├─ Tests/EditMode/   FPSFind.Tests.EditMode.asmdef
+├─ Settings/         ScriptableObject 任务配置（M1 起）
+├─ Scenes/           游戏场景（M1 起，不动 SampleScene）
+└─ Prefabs/ Art/     M1 起
+```
+
+## 3. 灵敏度换算（已验证公式）
+
+```
+cm/360 = 360 * 2.54 / (dpi * sensitivity * yaw)
+sensitivity = 360 * 2.54 / (dpi * cmPer360 * yaw)
+```
+
+| 游戏 | yaw | 验证锚点 |
+|---|---|---|
+| CS2 / CS:GO | 0.022 | 800 DPI × sens 1.0 → 51.95 cm/360 |
+| Valorant | 0.07 | 800 DPI × sens 0.35 → 46.66 cm/360 |
+
+- 参数非法（dpi/sens/yaw ≤ 0）抛 ArgumentOutOfRangeException。
+- 锚点数值作为单测夹具，误差容差 0.01 cm。
+
+## 4. PSA 配置（默认值，全部可配）
+
+```
+nextBase = (base + chosen) / 2
+low = base * (1 - spread)，high = base * (1 + spread)
+最终区间 = 末轮 base * (1 ± lastSpread/2)
+```
+
+| 模式 | 轮数 | spread 序列 | 单值时长 | 末轮区间 |
+|---|---|---|---|---|
+| normal | 7 | 0.50, 0.50, 0.40, 0.30, 0.20, 0.10, 0.05 | 150s | ±2.5% |
+| quick | 3 | 0.50, 0.30, 0.15 | 45s | ±7.5% |
+
+- 基线来源：历史档案上次结果；无历史则用户当前灵敏度。
+- 每轮两个值各跑同一组标准任务，指标 + 用户选择共同决定 chosen（M1 以用户选择为主，指标做提示）。
+
+## 5. 数据 schema（本地 JSON，存 Application.persistentDataPath/FPSFindSensitivity/）
+
+settings.json：
+```json
+{
+  "dpi": 800,
+  "gameProfile": "cs2",
+  "sensitivity": 1.0,
+  "fov": 90,
+  "crosshair": { "style": "cross", "color": "#00FF00FF", "size": 4, "gap": 2, "outline": true, "centerDot": false },
+  "target": { "color": "#FF4444FF" },
+  "video": { "fpsCap": 0, "vSync": false, "resolution": "1920x1080" }
+}
+```
+
+profile.json：
+```json
+{ "mousepadWidthCm": 45, "mainGame": "cs2", "currentCmPer360": 51.95, "updatedAt": "2026-12-25T00:00:00+08:00" }
+```
+
+history.json：
+```json
+{
+  "sessions": [
+    {
+      "id": "20261225-001",
+      "date": "2026-12-25T00:00:00+08:00",
+      "mode": "quick",
+      "metrics": { "accuracy": 0.8, "overshootRate": 0.3, "undershootRate": 0.1, "meanTimeToTargetMs": 450 },
+      "result": { "centerCmPer360": 48.0, "lowCmPer360": 44.4, "highCmPer360": 51.6 },
+      "chosenCmPer360": 47.5
+    }
+  ]
+}
+```
+
+- 读取失败/文件缺失：回退默认值并记录警告，不崩溃。
+- 版本字段后续按需加，M1 从简。
+
+## 6. 性能红线
+
+- 输入/相机热路径禁止逐帧 GC 分配（Update 内不用 LINQ、不 new 集合）。
+- 帧率目标：灰盒场景 240 FPS+ 稳定；输入不做平滑。
