@@ -75,11 +75,12 @@ low = base * (1 - spread)，high = base * (1 + spread)
 
 | 模式 | 轮数 | spread 序列 | 单值时长 | 末轮区间 |
 |---|---|---|---|---|
-| normal | 7 | 0.50, 0.50, 0.40, 0.30, 0.20, 0.10, 0.05 | 150s | ±2.5% |
-| quick | 3 | 0.50, 0.30, 0.15 | 45s | ±7.5% |
+| normal | 7 | 0.50, 0.50, 0.40, 0.30, 0.20, 0.10, 0.05 | 60s（一个标准轮） | ±2.5% |
+| quick | 3 | 0.50, 0.30, 0.15 | 60s（一个标准轮） | ±7.5% |
 
 - 基线来源：历史档案上次结果；无历史则用户当前灵敏度。
-- 每轮两个值各跑同一组标准任务，指标 + 用户选择共同决定 chosen（M1 以用户选择为主，指标做提示）。
+- 每轮两个值各跑一个标准轮（M1-07b 起 4 段×15s=60s），指标 + 用户选择共同决定 chosen（M1 以用户选择为主，指标做提示）。
+- 算法实现：Pure/PsaEngine（M1-08a），Quick/Normal 配置即上表；流程编排 FinderController 属后续 spec。
 
 ## 5. 数据 schema（本地 JSON，存 Application.persistentDataPath/FPSFindSensitivity/）
 

@@ -1,7 +1,7 @@
 {
   "name": "FPSFind.Tests.EditMode",
   "rootNamespace": "FPSFind.Tests.EditMode",
-  "references": ["FPSFind.Pure", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["FPSFind.Pure", "FPSFind.Engine", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

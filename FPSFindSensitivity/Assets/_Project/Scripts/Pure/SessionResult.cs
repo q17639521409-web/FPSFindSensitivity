@@ -1,6 +1,7 @@
 namespace FPSFind.Pure
 {
     /// <summary>一局任务的结算数据（纯 POCO，无 UnityEngine）。</summary>
+    [System.Serializable]
     public struct SessionResult
     {
         public int Shots;

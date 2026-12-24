@@ -13,6 +13,7 @@ namespace FPSFind.Engine.Editor
         private const string TaskAssetPath = "Assets/_Project/Settings/StaticGrid.asset";
         private const string RapidSingleAssetPath = "Assets/_Project/Settings/RapidSingle.asset";
         private const string WideFlickAssetPath = "Assets/_Project/Settings/WideFlick.asset";
+        private const string GridshotAssetPath = "Assets/_Project/Settings/Gridshot.asset";
         private const string RoundAssetPath = "Assets/_Project/Settings/StandardRound.asset";
 
         [MenuItem("FPSFind/Create Aim Arena Scene")]
@@ -59,21 +60,24 @@ namespace FPSFind.Engine.Editor
             var definition = GetOrCreateTaskDefinition();
             var rapidSingle = GetOrCreateRapidSingleDefinition();
             var wideFlick = GetOrCreateWideFlickDefinition();
+            var gridshot = GetOrCreateGridshotDefinition();
 
-            // M1-07 spec 明确授权：三任务时长统一 30s（一轮 90s），新旧资产都显式改写
-            definition.sessionDuration = 30f;
+            // M1-07b spec 明确授权：四任务时长统一 15s（一轮 60s），新旧资产都显式改写
+            definition.sessionDuration = 15f;
             EditorUtility.SetDirty(definition);
-            rapidSingle.sessionDuration = 30f;
+            rapidSingle.sessionDuration = 15f;
             EditorUtility.SetDirty(rapidSingle);
-            wideFlick.sessionDuration = 30f;
+            wideFlick.sessionDuration = 15f;
             EditorUtility.SetDirty(wideFlick);
+            gridshot.sessionDuration = 15f;
+            EditorUtility.SetDirty(gridshot);
 
-            var round = GetOrCreateStandardRound(definition, rapidSingle, wideFlick);
+            var round = GetOrCreateStandardRound(definition, rapidSingle, wideFlick, gridshot);
             var taskGo = new GameObject("TaskManager");
             var spawner = taskGo.AddComponent<TargetSpawner>();
             var spawnerSo = new SerializedObject(spawner);
             spawnerSo.FindProperty("_targetMaterial").objectReferenceValue = targetMaterial;
-            spawnerSo.FindProperty("_poolCapacity").intValue = 3;
+            spawnerSo.FindProperty("_poolCapacity").intValue = 6;
             spawnerSo.ApplyModifiedPropertiesWithoutUndo();
 
             var recorder = taskGo.AddComponent<MetricsRecorder>();
@@ -147,16 +151,36 @@ namespace FPSFind.Engine.Editor
             return definition;
         }
 
-        private static RoundDefinition GetOrCreateStandardRound(TaskDefinition staticGrid, TaskDefinition rapidSingle, TaskDefinition wideFlick)
+        private static TaskDefinition GetOrCreateGridshotDefinition()
         {
-            var existing = AssetDatabase.LoadAssetAtPath<RoundDefinition>(RoundAssetPath);
+            var existing = AssetDatabase.LoadAssetAtPath<TaskDefinition>(GridshotAssetPath);
             if (existing != null) return existing;
 
             EnsureFolder("Assets/_Project", "Settings");
-            var round = ScriptableObject.CreateInstance<RoundDefinition>();
+            var definition = ScriptableObject.CreateInstance<TaskDefinition>();
+            definition.taskName = "多目标速点";
+            definition.mode = TaskMode.Grid;
+            definition.simultaneousTargets = 6;
+            // 比基础 0.5 大，速点更爽快
+            definition.targetDiameter = 0.8f;
+            definition.sessionDuration = 15f;
+            AssetDatabase.CreateAsset(definition, GridshotAssetPath);
+            return definition;
+        }
+
+        private static RoundDefinition GetOrCreateStandardRound(TaskDefinition staticGrid, TaskDefinition rapidSingle, TaskDefinition wideFlick, TaskDefinition gridshot)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<RoundDefinition>(RoundAssetPath);
+            var round = existing != null ? existing : ScriptableObject.CreateInstance<RoundDefinition>();
             round.roundName = "标准轮";
-            round.segments = new[] { staticGrid, rapidSingle, wideFlick };
-            AssetDatabase.CreateAsset(round, RoundAssetPath);
+            // 既有资产只有 3 段，新旧都显式覆盖，保证 Gridshot 进轮
+            round.segments = new[] { staticGrid, rapidSingle, wideFlick, gridshot };
+            EditorUtility.SetDirty(round);
+            if (existing == null)
+            {
+                EnsureFolder("Assets/_Project", "Settings");
+                AssetDatabase.CreateAsset(round, RoundAssetPath);
+            }
             return round;
         }
 
