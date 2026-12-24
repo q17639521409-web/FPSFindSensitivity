@@ -16,6 +16,20 @@ namespace FPSFind.Engine
         public event System.Action HitMarker;
 
         private Camera _cam;
+        private bool _enabled = true;
+
+        /// <summary>射击开关：任务结束后由 TaskRunner 冻结射击。</summary>
+        public void SetEnabled(bool on)
+        {
+            _enabled = on;
+        }
+
+        /// <summary>清零射击/命中统计，供新一局开始时调用。</summary>
+        public void ResetStats()
+        {
+            Shots = 0;
+            Hits = 0;
+        }
 
         private void Awake()
         {
@@ -24,6 +38,8 @@ namespace FPSFind.Engine
 
         private void Update()
         {
+            if (!_enabled) return;
+
             var mouse = Mouse.current;
             if (mouse == null) return;
             if (!mouse.leftButton.wasPressedThisFrame) return;

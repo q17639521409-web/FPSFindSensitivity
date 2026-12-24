@@ -9,6 +9,7 @@ namespace FPSFind.Engine.Editor
     {
         private const string ScenePath = "Assets/_Project/Scenes/AimArena.unity";
         private const string MaterialPath = "Assets/_Project/Art/TargetPlaceholder.mat";
+        private const string TaskAssetPath = "Assets/_Project/Settings/StaticGrid.asset";
 
         [MenuItem("FPSFind/Create Aim Arena Scene")]
         public static void CreateAimArena()
@@ -40,7 +41,7 @@ namespace FPSFind.Engine.Editor
             cameraGo.AddComponent<AudioListener>();
             cameraGo.AddComponent<MouseInputService>();
             cameraGo.AddComponent<PlayerLook>();
-            cameraGo.AddComponent<Shooting>();
+            var shooting = cameraGo.AddComponent<Shooting>();
             cameraGo.AddComponent<PerformanceSettings>();
 
             var hudGo = new GameObject("HUD");
@@ -48,9 +49,21 @@ namespace FPSFind.Engine.Editor
 
             // 占位靶材质存为资产，保证场景保存后引用不丢失
             var targetMaterial = GetOrCreateTargetMaterial();
-            CreateTarget("Target_Center", new Vector3(0f, 1.7f, -8f), targetMaterial);
-            CreateTarget("Target_Left", new Vector3(-4f, 1.7f, -8f), targetMaterial);
-            CreateTarget("Target_Right", new Vector3(4f, 1.7f, -8f), targetMaterial);
+
+            // 靶子不再手摆：由 TargetSpawner 运行时按配置建池生成
+            var definition = GetOrCreateTaskDefinition();
+            var taskGo = new GameObject("TaskManager");
+            var spawner = taskGo.AddComponent<TargetSpawner>();
+            var spawnerSo = new SerializedObject(spawner);
+            spawnerSo.FindProperty("_targetMaterial").objectReferenceValue = targetMaterial;
+            spawnerSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var runner = taskGo.AddComponent<TaskRunner>();
+            var runnerSo = new SerializedObject(runner);
+            runnerSo.FindProperty("_definition").objectReferenceValue = definition;
+            runnerSo.FindProperty("_spawner").objectReferenceValue = spawner;
+            runnerSo.FindProperty("_shooting").objectReferenceValue = shooting;
+            runnerSo.ApplyModifiedPropertiesWithoutUndo();
 
             EnsureFolder("Assets/_Project", "Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -68,15 +81,15 @@ namespace FPSFind.Engine.Editor
             return go;
         }
 
-        private static void CreateTarget(string name, Vector3 position, Material material)
+        private static TaskDefinition GetOrCreateTaskDefinition()
         {
-            // 球体自带 SphereCollider，观感各向同性，转视角时 apparent 大小更稳定
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = name;
-            go.transform.position = position;
-            go.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
-            go.GetComponent<Renderer>().sharedMaterial = material;
-            go.AddComponent<Target>();
+            var existing = AssetDatabase.LoadAssetAtPath<TaskDefinition>(TaskAssetPath);
+            if (existing != null) return existing;
+
+            EnsureFolder("Assets/_Project", "Settings");
+            var definition = ScriptableObject.CreateInstance<TaskDefinition>();
+            AssetDatabase.CreateAsset(definition, TaskAssetPath);
+            return definition;
         }
 
         private static Material GetOrCreateTargetMaterial()

@@ -7,6 +7,12 @@ namespace FPSFind.Engine
     {
         [SerializeField] private Color _baseColor = new Color(1f, 0.267f, 0.267f, 1f); // #FF4444
 
+        /// <summary>本次出现时刻（Time.time），由 Spawner 设置，用于到位时间统计。</summary>
+        public float SpawnedAt { get; set; }
+
+        /// <summary>被命中时触发，供 TaskRunner 计数并同帧重生。</summary>
+        public event System.Action<Target> HitReceived;
+
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         private Renderer _renderer;
@@ -17,6 +23,7 @@ namespace FPSFind.Engine
         public void Hit()
         {
             _flash = 1f;
+            HitReceived?.Invoke(this);
         }
 
         private void Awake()
