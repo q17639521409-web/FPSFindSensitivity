@@ -1,7 +1,7 @@
 {
   "name": "FPSFind.UI",
   "rootNamespace": "FPSFind.UI",
-  "references": ["FPSFind.Pure", "FPSFind.Engine"],
+  "references": ["FPSFind.Pure", "FPSFind.Engine", "Unity.TextMeshPro"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

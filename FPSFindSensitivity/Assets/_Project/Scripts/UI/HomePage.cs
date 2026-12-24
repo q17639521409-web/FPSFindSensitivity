@@ -1,25 +1,24 @@
 using FPSFind.Engine;
 using FPSFind.Pure;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace FPSFind.UI
 {
-    /// <summary>首页（面板分区）：标题 / 当前灵敏度 / 五按钮操作 / 底部提示；仅 Idle 且查找非活跃且设置页与历史页关闭时显示。</summary>
+    /// <summary>首页（面板分区，uGUI）：标题 / 当前灵敏度 / 五按钮操作 / 底部提示；仅 Idle 且查找非活跃且设置页与历史页关闭时显示。</summary>
     public class HomePage : MonoBehaviour
     {
-        private static readonly Color BackgroundColor = new Color(0.04f, 0.05f, 0.08f, 0.96f);
-        private static readonly Color SubtitleColor = new Color(0.75f, 0.78f, 0.82f, 1f);
-
         private const float ColumnWidth = 640f;
-        private const float TitlePanelHeight = 100f;
+        private const float TitleHeight = 44f;
+        private const float TitleLineHeight = 2f;
+        private const float SubtitleHeight = 24f;
         private const float SensitivityPanelHeight = 90f;
-        private const float ActionsPanelHeight = 272f;
-        private const float HintPanelHeight = 56f;
-        private const float PanelGap = 16f;
-        private const float ActionButtonWidth = 560f;
-        private const float ActionButtonHeight = 40f;
-        private const float ActionButtonGap = 12f;
-        private const float ActionButtonTop = 12f;
+        private const float HintHeight = 40f;
+        private const float TitleGap = 8f;
+        private const float ButtonGap = 12f;
+        private const float LabelInset = 20f;
 
         private const string SubtitleText = "找到你的最佳灵敏度 · 一轮 60 秒";
         private const string HintText = "训练：空格也可开局 · 查找：全程自动换灵敏度，只需每轮选更好的一档";
@@ -29,12 +28,24 @@ namespace FPSFind.UI
         private SettingsPage _settings;
         private HistoryPage _history;
         private bool _settingsWasOpen;
-        // 灵敏度文案只在 Start 与设置页关闭后的下一帧构建一次（含 DPI 与双游戏换算）
-        private string _sensitivityText = string.Empty;
-        private GUIStyle _titleStyle;
-        private GUIStyle _subtitleStyle;
-        private GUIStyle _bodyStyle;
-        private GUIStyle _hintStyle;
+
+        private GameObject _canvasRoot;
+        private Canvas _canvas;
+        private GameObject _ownedEventSystem;
+        private bool _visible;
+        private TextMeshProUGUI _sensitivityLabel;
+        private Button _quickButton;
+        private Button _normalButton;
+        private Button _trainButton;
+        private Button _historyButton;
+        private Button _settingsButton;
+
+        private void Awake()
+        {
+            // 先确保中文字体可用，再一次性构建全部 uGUI 对象（构建期允许分配，热路径零 GC）
+            UiTheme.EnsureFont();
+            BuildUi();
+        }
 
         private void Start()
         {
@@ -42,6 +53,13 @@ namespace FPSFind.UI
             _finder = FindObjectOfType<FinderController>();
             _settings = FindObjectOfType<SettingsPage>();
             _history = FindObjectOfType<HistoryPage>();
+
+            // interactable 守卫只在 Start 设一次：依赖组件缺失时禁用对应按钮
+            _quickButton.interactable = _finder != null;
+            _normalButton.interactable = _finder != null;
+            _historyButton.interactable = _history != null;
+            _settingsButton.interactable = _settings != null;
+
             ReloadSensitivity();
         }
 
@@ -54,6 +72,30 @@ namespace FPSFind.UI
                 ReloadSensitivity();
             }
             _settingsWasOpen = open;
+
+            // 守卫结果与上帧不同才切 canvas.enabled（平时仅布尔比较，零 GC）
+            bool visible = _runner != null && !_runner.UiSuppressed && _runner.State == TaskState.Idle
+                && !(_finder != null && _finder.IsActive)
+                && !(_settings != null && _settings.IsOpen)
+                && !(_history != null && _history.IsOpen);
+            if (visible != _visible)
+            {
+                _canvas.enabled = visible;
+                _visible = visible;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            // 只清理自建对象；场景中已有的 EventSystem 不动
+            if (_canvasRoot != null)
+            {
+                Destroy(_canvasRoot);
+            }
+            if (_ownedEventSystem != null)
+            {
+                Destroy(_ownedEventSystem);
+            }
         }
 
         private void ReloadSensitivity()
@@ -62,122 +104,176 @@ namespace FPSFind.UI
             double cm = GameProfiles.ToCmPer360(s.gameProfile, s.dpi, s.sensitivity);
             double cs2 = GameProfiles.ToGameSensitivity("cs2", s.dpi, cm);
             double valorant = GameProfiles.ToGameSensitivity("valorant", s.dpi, cm);
-            _sensitivityText = $"当前灵敏度 {cm:F2} cm/360（DPI {s.dpi}）\nCS2 {cs2:F3} ｜ Valorant {valorant:F3}";
+            _sensitivityLabel.text = $"当前灵敏度 {cm:F2} cm/360（DPI {s.dpi}）\nCS2 {cs2:F3} ｜ Valorant {valorant:F3}";
         }
 
-        private void OnGUI()
+        private void BuildUi()
         {
-            if (_runner == null || _runner.UiSuppressed || _runner.State != TaskState.Idle) return;
-            if (_finder != null && _finder.IsActive) return;
-            if (_settings != null && _settings.IsOpen) return;
-            if (_history != null && _history.IsOpen) return;
+            _canvasRoot = new GameObject("HomeCanvas");
+            _canvas = _canvasRoot.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 10;
+            var scaler = _canvasRoot.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            _canvasRoot.AddComponent<GraphicRaycaster>();
+            _canvas.enabled = false; // Start 找到依赖后由 Update 守卫首次点亮，避免空引用闪烁
 
-            EnsureStyles();
-
-            // 固定 Rect 布局：各 EventType 下坐标一致，按钮点击不漂移
-            float x = (Screen.width - ColumnWidth) * 0.5f;
-            float contentHeight = TitlePanelHeight + SensitivityPanelHeight + ActionsPanelHeight + HintPanelHeight + PanelGap * 3f;
-            float y = Mathf.Max(16f, (Screen.height - contentHeight) * 0.5f);
-
-            var titleRect = new Rect(x, y, ColumnWidth, TitlePanelHeight);
-            var sensitivityRect = new Rect(x, titleRect.yMax + PanelGap, ColumnWidth, SensitivityPanelHeight);
-            var actionsRect = new Rect(x, sensitivityRect.yMax + PanelGap, ColumnWidth, ActionsPanelHeight);
-            var hintRect = new Rect(x, actionsRect.yMax + PanelGap, ColumnWidth, HintPanelHeight);
-
-            float buttonX = x + (ColumnWidth - ActionButtonWidth) * 0.5f;
-            float buttonY = actionsRect.y + ActionButtonTop;
-            var quickRect = new Rect(buttonX, buttonY, ActionButtonWidth, ActionButtonHeight);
-            var normalRect = new Rect(buttonX, buttonY + ActionButtonHeight + ActionButtonGap, ActionButtonWidth, ActionButtonHeight);
-            var trainRect = new Rect(buttonX, buttonY + (ActionButtonHeight + ActionButtonGap) * 2f, ActionButtonWidth, ActionButtonHeight);
-            var historyRect = new Rect(buttonX, buttonY + (ActionButtonHeight + ActionButtonGap) * 3f, ActionButtonWidth, ActionButtonHeight);
-            var settingsRect = new Rect(buttonX, buttonY + (ActionButtonHeight + ActionButtonGap) * 4f, ActionButtonWidth, ActionButtonHeight);
-
-            if (Event.current.type == EventType.Repaint)
+            // activeInputHandler=Both 下 StandaloneInputModule 可用；场景已有 EventSystem 则复用
+            if (FindObjectOfType<EventSystem>() == null)
             {
-                var prevColor = GUI.color;
-                GUI.color = BackgroundColor;
-                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
-                GUI.color = prevColor;
-
-                GUI.Box(titleRect, string.Empty);
-                GUI.Label(new Rect(titleRect.x, titleRect.y + 12f, titleRect.width, 44f), "FPS 灵敏度查找器", _titleStyle);
-                GUI.Label(new Rect(titleRect.x, titleRect.y + 58f, titleRect.width, 28f), SubtitleText, _subtitleStyle);
-
-                GUI.Box(sensitivityRect, string.Empty);
-                GUI.Label(new Rect(sensitivityRect.x + 16f, sensitivityRect.y, sensitivityRect.width - 32f, sensitivityRect.height),
-                    _sensitivityText, _bodyStyle);
-
-                GUI.Box(actionsRect, string.Empty);
-                GUI.Box(hintRect, string.Empty);
-                GUI.Label(new Rect(hintRect.x + 16f, hintRect.y, hintRect.width - 32f, hintRect.height), HintText, _hintStyle);
+                _ownedEventSystem = new GameObject("EventSystem");
+                _ownedEventSystem.AddComponent<EventSystem>();
+                _ownedEventSystem.AddComponent<StandaloneInputModule>();
             }
 
-            // 按钮在所有 EventType 都执行；查找组件未就位时禁用两个查找按钮
-            bool prevEnabled = GUI.enabled;
-            GUI.enabled = _finder != null;
-            if (GUI.Button(quickRect, "快速查找灵敏度（约 6 分钟）"))
-            {
-                _finder.Start(true);
-            }
-            if (GUI.Button(normalRect, "正常查找灵敏度（约 14 分钟）"))
-            {
-                _finder.Start(false);
-            }
-            GUI.enabled = prevEnabled;
+            // 全屏背景（拉伸锚点）
+            var background = CreateImage("Background", _canvasRoot.transform, UiTheme.Background);
+            Stretch(background.rectTransform);
 
-            if (GUI.Button(trainRect, "自由训练（60 秒一轮）"))
-            {
-                _runner.Restart();
-            }
+            // 中央列：固定 anchoredPosition/sizeDelta 布局，不用 LayoutGroup
+            var column = CreateRect("Column", _canvasRoot.transform);
+            column.anchorMin = new Vector2(0.5f, 0.5f);
+            column.anchorMax = new Vector2(0.5f, 0.5f);
+            column.pivot = new Vector2(0.5f, 0.5f);
+            column.anchoredPosition = Vector2.zero;
 
-            GUI.enabled = _history != null;
-            if (GUI.Button(historyRect, "历史成绩"))
-            {
-                _history.Open();
-            }
-            GUI.enabled = prevEnabled;
+            float y = 0f;
+            var title = CreateText("Title", column, "FPS 灵敏度查找器", UiTheme.FontTitle, UiTheme.TextPrimary, TextAlignmentOptions.Center);
+            PlaceTop(title.rectTransform, y, ColumnWidth, TitleHeight);
+            y += TitleHeight + TitleGap;
 
-            GUI.enabled = _settings != null;
-            if (GUI.Button(settingsRect, "设置"))
-            {
-                _settings.Open();
-            }
-            GUI.enabled = prevEnabled;
+            var titleLine = CreateImage("TitleLine", column, UiTheme.Accent);
+            PlaceTop(titleLine.rectTransform, y, ColumnWidth, TitleLineHeight);
+            y += TitleLineHeight + TitleGap;
+
+            var subtitle = CreateText("Subtitle", column, SubtitleText, UiTheme.FontSubtitle, UiTheme.TextSecondary, TextAlignmentOptions.Center);
+            PlaceTop(subtitle.rectTransform, y, ColumnWidth, SubtitleHeight);
+            y += SubtitleHeight + UiTheme.Spacing;
+
+            // 灵敏度面板：Panel 底 + 左侧琥珀刻度条 + 两行正文（左对齐内缩 20）
+            var sensitivityPanel = CreateImage("SensitivityPanel", column, UiTheme.Panel);
+            PlaceTop(sensitivityPanel.rectTransform, y, ColumnWidth, SensitivityPanelHeight);
+            CreateAccentBar(sensitivityPanel.rectTransform);
+            _sensitivityLabel = CreateText("SensitivityText", sensitivityPanel.rectTransform, string.Empty, UiTheme.FontBody, UiTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            _sensitivityLabel.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+            _sensitivityLabel.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            _sensitivityLabel.rectTransform.pivot = new Vector2(0f, 0.5f);
+            _sensitivityLabel.rectTransform.anchoredPosition = new Vector2(LabelInset, 0f);
+            _sensitivityLabel.rectTransform.sizeDelta = new Vector2(ColumnWidth - LabelInset * 2f, SensitivityPanelHeight - 16f);
+            y += SensitivityPanelHeight + UiTheme.Spacing;
+
+            // 五按钮：文案与动作与 OnGUI 版一致；闭包读字段，点击时取最新引用
+            _quickButton = CreateButton("QuickFindButton", column, "快速查找灵敏度（约 6 分钟）", y, () => _finder.Start(true));
+            y += UiTheme.ButtonHeight + ButtonGap;
+            _normalButton = CreateButton("NormalFindButton", column, "正常查找灵敏度（约 14 分钟）", y, () => _finder.Start(false));
+            y += UiTheme.ButtonHeight + ButtonGap;
+            _trainButton = CreateButton("TrainingButton", column, "自由训练（60 秒一轮）", y, () => _runner.Restart());
+            y += UiTheme.ButtonHeight + ButtonGap;
+            _historyButton = CreateButton("HistoryButton", column, "历史成绩", y, () => _history.Open());
+            y += UiTheme.ButtonHeight + ButtonGap;
+            _settingsButton = CreateButton("SettingsButton", column, "设置", y, () => _settings.Open());
+            y += UiTheme.ButtonHeight + UiTheme.Spacing;
+
+            var hint = CreateText("Hint", column, HintText, UiTheme.FontHint, UiTheme.TextSecondary, TextAlignmentOptions.Center);
+            PlaceTop(hint.rectTransform, y, ColumnWidth, HintHeight);
+            y += HintHeight;
+
+            column.sizeDelta = new Vector2(ColumnWidth, y);
         }
 
-        private void EnsureStyles()
+        private Button CreateButton(string name, RectTransform parent, string label, float top, UnityEngine.Events.UnityAction onClick)
         {
-            if (_titleStyle != null) return;
+            var rect = CreateRect(name, parent);
+            PlaceTop(rect, top, ColumnWidth, UiTheme.ButtonHeight);
 
-            _titleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 32,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _titleStyle.normal.textColor = Color.white;
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = UiTheme.Panel;
+            image.raycastTarget = true; // 按钮根 Image 是唯一接收射线的图形
 
-            _subtitleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 16,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _subtitleStyle.normal.textColor = SubtitleColor;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.ColorTint;
+            var colors = button.colors;
+            colors.normalColor = UiTheme.Panel;
+            colors.highlightedColor = UiTheme.PanelHover;
+            colors.pressedColor = UiTheme.PanelPressed;
+            colors.disabledColor = new Color(UiTheme.Panel.r, UiTheme.Panel.g, UiTheme.Panel.b, 0.5f);
+            colors.colorMultiplier = 1f;
+            button.colors = colors;
+            button.onClick.AddListener(onClick);
 
-            _bodyStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 16,
-                alignment = TextAnchor.MiddleLeft,
-                wordWrap = true
-            };
-            _bodyStyle.normal.textColor = Color.white;
+            CreateAccentBar(rect);
 
-            _hintStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 14,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = true
-            };
-            _hintStyle.normal.textColor = SubtitleColor;
+            var text = CreateText("Label", rect, label, UiTheme.FontBody, UiTheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
+            text.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+            text.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            text.rectTransform.pivot = new Vector2(0f, 0.5f);
+            text.rectTransform.anchoredPosition = new Vector2(LabelInset, 0f);
+            text.rectTransform.sizeDelta = new Vector2(ColumnWidth - LabelInset * 2f, UiTheme.ButtonHeight);
+            return button;
+        }
+
+        private static void CreateAccentBar(RectTransform parent)
+        {
+            // 左侧琥珀刻度条：贴左缘、随父高度拉伸
+            var bar = CreateImage("AccentBar", parent, UiTheme.Accent);
+            var rect = bar.rectTransform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(UiTheme.AccentBarWidth, 0f);
+        }
+
+        private static RectTransform CreateRect(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            return rect;
+        }
+
+        private static Image CreateImage(string name, Transform parent, Color color)
+        {
+            var rect = CreateRect(name, parent);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static TextMeshProUGUI CreateText(string name, Transform parent, string text, float fontSize, Color color, TextAlignmentOptions alignment)
+        {
+            var rect = CreateRect(name, parent);
+            var tmp = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            tmp.font = UiTheme.Font;
+            tmp.fontSize = fontSize;
+            tmp.color = color;
+            tmp.alignment = alignment;
+            tmp.enableWordWrapping = true;
+            tmp.raycastTarget = false;
+            tmp.text = text;
+            return tmp;
+        }
+
+        private static void PlaceTop(RectTransform rect, float top, float width, float height)
+        {
+            // 以列顶为基准的固定坐标：各分辨率下布局一致
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -top);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
     }
 }
