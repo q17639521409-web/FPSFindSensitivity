@@ -206,8 +206,9 @@
 | | G1：Pure ChartMath（雷达归一化/条形归一化/IntervalTicks）+ 单测 | Pure/ChartMath.cs、Tests/ChartMathTests.cs | 无 |
 | | G2：ResultsPage uGUI 重做 + BarChart/RadarChart（自带构建器，UiKit 移批 H） | UI/ResultsPage.cs、UI/Charts/BarChart.cs、RadarChart.cs(新) | G0/G1 API 契约 |
 | | M1-15（用户反馈随行）：每轮开局视角回正 + Gridshot 靶径 0.8→0.5 | Engine/PlayerLook.cs、Engine/TaskRunner.cs、Engine/Editor/SceneSetup.cs、Settings/Gridshot.asset | 无 |
-| **H**（M2-01c HUD+历史） | H1：UiKit 抽取 + HudBar + Crosshair 瘦身 + TaskRunner.SegmentStarted + SceneSetup 接线 | UI/UiKit.cs(新)、UI/HudBar.cs(新)、UI/Crosshair.cs、Engine/TaskRunner.cs、Engine/Editor/SceneSetup.cs | G2 构建器模式 |
-| | H2：HistoryPage uGUI + LineChart + HistoryAnalysis.RecentSeries + 单测 | UI/HistoryPage.cs、UI/Charts/LineChart.cs(新)、Pure/HistoryAnalysis.cs、Tests/HistoryAnalysisTests.cs | G2 UiKit |
+| **H**（M2-01c HUD+历史，2026-12-25 执行，拆 3 agent） | H1（c1）：UiKit 共享构建器（仅构建期） | UI/UiKit.cs(新) | 无 |
+| | H2（c2）：HudBar + Crosshair 瘦身 + TaskRunner.SegmentStarted + SceneSetup 接线 | UI/HudBar.cs(新)、UI/Crosshair.cs、Engine/TaskRunner.cs、Engine/Editor/SceneSetup.cs | c1 UiKit 契约 |
+| | H3（c3）：HistoryPage uGUI + LineChart + HistoryAnalysis.RecentSeries + 单测 | UI/HistoryPage.cs、UI/Charts/LineChart.cs(新)、Pure/HistoryAnalysis.cs、Tests/HistoryAnalysisTests.cs | c1 UiKit 契约 |
 | **I**（M2-01d 设置+查找） | I1：SettingsPage uGUI（滑块/分段/准心预览/恢复默认） | UI/SettingsPage.cs、UI/UiKit.cs(扩展) | G2 UiKit |
 | | I2：FinderPage uGUI 四态 + IntervalRuler + FinderPrompts 扩展 | UI/FinderPage.cs、UI/Charts/IntervalRuler.cs(新)、Pure/FinderPrompts.cs、Tests/FinderPromptsTests.cs | G1 ChartMath |
 | **J**（M2-01e 首页+导航+音效） | J1：HomePage 增强（个人状态+主CTA卡片+ESC） | UI/HomePage.cs | H2 历史 API |

@@ -11,7 +11,7 @@ Pure（纯逻辑，禁止引用 UnityEngine）
 ├─ PsaEngine         PSA 轮次调度与收敛（输入配置+用户选择，输出区间）
 ├─ MetricsAnalyzer   落点偏移/过冲/欠冲/到位时间统计（输入轨迹采样数据）
 ├─ DataModels        Settings/UserProfile/SessionRecord POCO + JSON 序列化
-├─ HistoryAnalysis   历史统计（最新选定/最新区间/近期命中率/最高分，M1-12a）
+├─ HistoryAnalysis   历史统计（最新选定/最新区间/近期命中率/最高分，M1-12a；RecentSeries 曲线序列，M2-01c3）
 ├─ FinderPrompts     查找切换暂停文案（M1-13a）
 └─ ChartMath         图表纯逻辑：雷达六维归一化/条形归一化/区间标尺刻度（M2-01b1）
 
@@ -19,15 +19,17 @@ Engine（引擎层，可引用 Pure）
 ├─ InputService      Input System 原始鼠标增量采集
 ├─ CameraRig         视角旋转（灵敏度/FOV 生效）
 ├─ TargetSystem      靶子生成/运动/命中判定（含落点记录）
-├─ TaskRunner        按 TaskDefinition(ScriptableObject) 驱动单局任务
+├─ TaskRunner        按 TaskDefinition(ScriptableObject) 驱动单局任务；事件 RoundFinished / SegmentStarted(int 段下标)（M2-01c2）
 ├─ FinderController  PSA 流程编排（TaskRunner + PsaEngine + MetricsAnalyzer）
 ├─ PersistenceService 本地 JSON 读写（Application.persistentDataPath）
 └─ TrainingHistoryWriter 训练轮末自动写历史（事件驱动，M1-12b）
 
 UI（可引用 Pure + Engine）
 ├─ UiTheme           GraphiteAmber 主题 tokens + 字体入口（烘焙资产优先）
-├─ Charts/           自定义 MaskableGraphic 图表：BarChart/RadarChart（M2-01b2），后续 LineChart/IntervalRuler
-└─ 首页 / 查找选择页 / 设置页 / 训练 HUD / 结果页 / 历史页
+├─ UiKit             uGUI 共享构建器（仅构建期调用：Panel/Button/Text/Number/Canvas/EventSystem，M2-01c1）
+├─ Charts/           自定义 MaskableGraphic 图表：BarChart/RadarChart（M2-01b2）/LineChart（M2-01c3），后续 IntervalRuler
+├─ HudBar            对局 HUD：分段刻度/倒计时/得分命中率/FPS/段间横幅/命中脉冲（M2-01c2）
+└─ 首页 / 查找选择页 / 设置页 / 准心（仅绘制+闪白） / 结果页 / 历史页
 ```
 
 **字体管线（M2-01b0，exe 乱码修复后定稿）**：中文/数字一律用**编辑期烘焙的静态 SDF TMP 字体资产**——`Editor/FontBake.BakeUiFonts()` 扫描 Scripts 全部字符串字面量取字符集，从系统微软雅黑烘焙 `Resources/UiFont.asset`（2048²，多图集）、Consolas 烘焙 `Resources/NumberFont.asset`（ASCII，1024²）；UiTheme.EnsureFont/EnsureNumberFont 走 `Resources.Load`，缺失才回退动态 OS 字体（仅编辑器兜底）。**禁止在打包产物里依赖运行时动态 OS 字体链路**（exe 内字形异常根因）。新增 UI 文案后、重打 exe 前必须重跑 BakeUiFonts。

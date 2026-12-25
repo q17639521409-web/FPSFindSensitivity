@@ -274,5 +274,201 @@ namespace FPSFind.Tests.EditMode
             Assert.AreEqual(0.5, first.result.Accuracy, Tol);
             Assert.AreEqual(300, second.result.Score);
         }
+
+        // ---------- RecentSeries ----------
+
+        [Test]
+        public void RecentSeries_NullData_ReturnsZero()
+        {
+            // 锚点 1：data=null → 0
+            var output = new HistoryPoint[5];
+            Assert.AreEqual(0, HistoryAnalysis.RecentSeries(null, 3, output));
+        }
+
+        [Test]
+        public void RecentSeries_NullSessions_ReturnsZero()
+        {
+            // 锚点 2：sessions=null → 0
+            var output = new HistoryPoint[5];
+            Assert.AreEqual(0, HistoryAnalysis.RecentSeries(new HistoryData { sessions = null }, 3, output));
+        }
+
+        [Test]
+        public void RecentSeries_NullOutput_ReturnsZero()
+        {
+            // 锚点 3：output=null → 0
+            var data = Hist(Rec());
+            Assert.AreEqual(0, HistoryAnalysis.RecentSeries(data, 3, null));
+        }
+
+        [Test]
+        public void RecentSeries_NBelowOne_ReturnsZero()
+        {
+            // 锚点 4：n=0 与 n=-1 → 0
+            var data = Hist(Rec(), Rec());
+            var output = new HistoryPoint[5];
+            Assert.AreEqual(0, HistoryAnalysis.RecentSeries(data, 0, output));
+            Assert.AreEqual(0, HistoryAnalysis.RecentSeries(data, -1, output));
+        }
+
+        [Test]
+        public void RecentSeries_EmptyList_ReturnsZero()
+        {
+            // 锚点 5：空列表 → 0
+            var output = new HistoryPoint[5];
+            Assert.AreEqual(0, HistoryAnalysis.RecentSeries(new HistoryData(), 3, output));
+        }
+
+        [Test]
+        public void RecentSeries_ThreeRecordsNTwo_TakesTailOldestToNewest()
+        {
+            // 锚点 6：[a,b,c] n=2 → 返回 2，output[0]=b、output[1]=c（最旧→最新）
+            var data = Hist(
+                Rec(mode: "quick", accuracy: 0.1, center: 10.0),
+                Rec(mode: "quick", accuracy: 0.2, center: 20.0),
+                Rec(mode: "quick", accuracy: 0.3, center: 30.0));
+            var output = new HistoryPoint[5];
+            Assert.AreEqual(2, HistoryAnalysis.RecentSeries(data, 2, output));
+            Assert.AreEqual(20.0, output[0].cmPer360, Tol);
+            Assert.AreEqual(30.0, output[1].cmPer360, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_NExceedsCount_TakesAll()
+        {
+            // 锚点 7：n 大于总数 → 全取
+            var data = Hist(Rec(accuracy: 0.1), Rec(accuracy: 0.2), Rec(accuracy: 0.3));
+            var output = new HistoryPoint[10];
+            Assert.AreEqual(3, HistoryAnalysis.RecentSeries(data, 10, output));
+            Assert.AreEqual(0.1, output[0].accuracy, Tol);
+            Assert.AreEqual(0.3, output[2].accuracy, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_OutputShorterThanN_WritesOnlyNewest()
+        {
+            // 锚点 8：output.Length=1 且 n=5 → take=min(5,3,1)=1，只写最新一条
+            var data = Hist(Rec(accuracy: 0.1), Rec(accuracy: 0.2), Rec(accuracy: 0.9));
+            var output = new HistoryPoint[1];
+            Assert.AreEqual(1, HistoryAnalysis.RecentSeries(data, 5, output));
+            Assert.AreEqual(0.9, output[0].accuracy, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_QuickRecord_IsFinderWithCenterAndInterval()
+        {
+            // 锚点 9：quick → isFinder=true、cm=center、low/high 原样
+            var data = Hist(Rec(mode: "quick", center: 48.0, low: 44.4, high: 51.6));
+            var output = new HistoryPoint[1];
+            Assert.AreEqual(1, HistoryAnalysis.RecentSeries(data, 1, output));
+            Assert.IsTrue(output[0].isFinder);
+            Assert.AreEqual(48.0, output[0].cmPer360, Tol);
+            Assert.AreEqual(44.4, output[0].lowCmPer360, Tol);
+            Assert.AreEqual(51.6, output[0].highCmPer360, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_NormalRecord_IsFinderTrue()
+        {
+            // 锚点 10：normal 同样 isFinder=true
+            var data = Hist(Rec(mode: "normal", center: 50.0, low: 48.75, high: 51.25));
+            var output = new HistoryPoint[1];
+            Assert.AreEqual(1, HistoryAnalysis.RecentSeries(data, 1, output));
+            Assert.IsTrue(output[0].isFinder);
+            Assert.AreEqual(50.0, output[0].cmPer360, Tol);
+            Assert.AreEqual(48.75, output[0].lowCmPer360, Tol);
+            Assert.AreEqual(51.25, output[0].highCmPer360, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_TrainingRecord_UsesPlayedAndZeroInterval()
+        {
+            // 锚点 11：training → isFinder=false、cm=playedCmPer360、low=high=0
+            // 区间字段故意填非零脏数据，验证训练分支强制归零
+            var rec = new SessionRecord
+            {
+                mode = "training",
+                result = new SessionResult { Accuracy = 0.65 },
+                playedCmPer360 = 43.2,
+                centerCmPer360 = 99.0,
+                lowCmPer360 = 90.0,
+                highCmPer360 = 110.0,
+            };
+            var output = new HistoryPoint[1];
+            Assert.AreEqual(1, HistoryAnalysis.RecentSeries(Hist(rec), 1, output));
+            Assert.IsFalse(output[0].isFinder);
+            Assert.AreEqual(43.2, output[0].cmPer360, Tol);
+            Assert.AreEqual(0.0, output[0].lowCmPer360, Tol);
+            Assert.AreEqual(0.0, output[0].highCmPer360, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_NullRecordInList_SkippedReturnsValidCount()
+        {
+            // 锚点 12：[a,null,b,null,c] → 跳过 null，返回有效条数 3，紧凑写入
+            var data = Hist(
+                Rec(mode: "quick", accuracy: 0.1),
+                null,
+                Rec(mode: "quick", accuracy: 0.2),
+                null,
+                Rec(mode: "quick", accuracy: 0.3));
+            var output = new HistoryPoint[5];
+            Assert.AreEqual(3, HistoryAnalysis.RecentSeries(data, 5, output));
+            Assert.AreEqual(0.1, output[0].accuracy, Tol);
+            Assert.AreEqual(0.2, output[1].accuracy, Tol);
+            Assert.AreEqual(0.3, output[2].accuracy, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_Accuracy_MatchesResultAccuracy()
+        {
+            // 锚点 13：accuracy 逐字等于 result.Accuracy（容差 1e-9）
+            var data = Hist(Rec(accuracy: 0.123456789), Rec(accuracy: 0.987654321));
+            var output = new HistoryPoint[2];
+            Assert.AreEqual(2, HistoryAnalysis.RecentSeries(data, 2, output));
+            Assert.AreEqual(0.123456789, output[0].accuracy, Tol);
+            Assert.AreEqual(0.987654321, output[1].accuracy, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_ModeCaseMismatch_NotFinder()
+        {
+            // ordinal 精确比较："Quick" != "quick"，按非查找局取 played 且区间归零
+            var rec = new SessionRecord
+            {
+                mode = "Quick",
+                playedCmPer360 = 30.0,
+                centerCmPer360 = 48.0,
+                lowCmPer360 = 44.0,
+                highCmPer360 = 52.0,
+            };
+            var output = new HistoryPoint[1];
+            Assert.AreEqual(1, HistoryAnalysis.RecentSeries(Hist(rec), 1, output));
+            Assert.IsFalse(output[0].isFinder);
+            Assert.AreEqual(30.0, output[0].cmPer360, Tol);
+            Assert.AreEqual(0.0, output[0].lowCmPer360, Tol);
+            Assert.AreEqual(0.0, output[0].highCmPer360, Tol);
+        }
+
+        [Test]
+        public void RecentSeries_AnyInput_DoesNotMutateHistory()
+        {
+            // 只读性：调用前后列表与记录字段不变
+            var data = Hist(
+                Rec(mode: "quick", accuracy: 0.5, center: 48.0, low: 44.4, high: 51.6),
+                Rec(mode: "training", accuracy: 0.7));
+            int countBefore = data.sessions.Count;
+            var first = data.sessions[0];
+            var second = data.sessions[1];
+
+            var output = new HistoryPoint[5];
+            HistoryAnalysis.RecentSeries(data, 5, output);
+
+            Assert.AreEqual(countBefore, data.sessions.Count);
+            Assert.AreSame(first, data.sessions[0]);
+            Assert.AreSame(second, data.sessions[1]);
+            Assert.AreEqual(48.0, first.centerCmPer360, Tol);
+            Assert.AreEqual(0.7, second.result.Accuracy, Tol);
+        }
     }
 }

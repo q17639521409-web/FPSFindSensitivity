@@ -55,6 +55,7 @@ namespace FPSFind.Engine.Editor
             hudGo.AddComponent<FPSFind.UI.HomePage>();
             hudGo.AddComponent<FPSFind.UI.SettingsPage>();
             hudGo.AddComponent<FPSFind.UI.HistoryPage>();
+            hudGo.AddComponent<FPSFind.UI.HudBar>();
 
             // 占位靶材质存为资产，保证场景保存后引用不丢失
             var targetMaterial = GetOrCreateTargetMaterial();

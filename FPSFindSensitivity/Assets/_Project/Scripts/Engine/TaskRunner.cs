@@ -34,6 +34,9 @@ namespace FPSFind.Engine
         /// <summary>整轮结束事件（State 置为 Finished 之后触发；订阅者可能同帧 Restart，触发点必须是 EndSegment 的最后一条语句）。</summary>
         public event System.Action RoundFinished;
 
+        /// <summary>段开始事件（BeginSegment 末尾、State=Running 之后触发；参数为段下标 0 起）。订阅者不得在其中 Restart。</summary>
+        public event System.Action<int> SegmentStarted;
+
         /// <summary>为 true 时训练结算页/首页隐藏（PSA 查找期间由 FinderController 置位）。</summary>
         public bool UiSuppressed { get; set; }
 
@@ -169,6 +172,7 @@ namespace FPSFind.Engine
             _endTime = Time.time + CurrentDef.sessionDuration;
             TimeLeft = CurrentDef.sessionDuration;
             State = TaskState.Running;
+            SegmentStarted?.Invoke(_segIndex);
         }
 
         private void OnTargetHit(Target t)

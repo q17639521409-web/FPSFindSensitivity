@@ -112,5 +112,50 @@ namespace FPSFind.Pure
             if (index < 0) return null;
             return sessions[index];
         }
+
+        /// <summary>取尾部最近 n 条有效记录（跳过 null），按最旧→最新写入 output，返回写入数。
+        /// data/sessions/output 为 null 或 n&lt;1 返回 0；take = min(n, sessions.Count, output.Length)。</summary>
+        public static int RecentSeries(HistoryData data, int n, HistoryPoint[] output)
+        {
+            if (data == null || data.sessions == null || output == null || n < 1) return 0;
+            var sessions = data.sessions;
+            int take = n;
+            if (take > sessions.Count) take = sessions.Count;
+            if (take > output.Length) take = output.Length;
+
+            int written = 0;
+            for (int i = sessions.Count - take; i < sessions.Count; i++)
+            {
+                var record = sessions[i];
+                if (record == null) continue;
+                // C# 字符串 == 即 ordinal 精确比较，且无分配
+                bool isFinder = record.mode == "quick" || record.mode == "normal";
+                output[written] = new HistoryPoint
+                {
+                    cmPer360 = isFinder ? record.centerCmPer360 : record.playedCmPer360,
+                    lowCmPer360 = isFinder ? record.lowCmPer360 : 0.0,
+                    highCmPer360 = isFinder ? record.highCmPer360 : 0.0,
+                    accuracy = record.result.Accuracy,
+                    isFinder = isFinder,
+                };
+                written++;
+            }
+            return written;
+        }
+    }
+
+    /// <summary>历史曲线单点（RecentSeries 输出；训练局 low/high 为 0）。</summary>
+    public struct HistoryPoint
+    {
+        /// <summary>查找局=centerCmPer360；训练局=playedCmPer360（0=未知）。</summary>
+        public double cmPer360;
+        /// <summary>查找局区间下限；训练局 0。</summary>
+        public double lowCmPer360;
+        /// <summary>查找局区间上限；训练局 0。</summary>
+        public double highCmPer360;
+        /// <summary>本局命中率（result.Accuracy）。</summary>
+        public double accuracy;
+        /// <summary>是否查找局（mode 为 quick 或 normal，ordinal 比较）。</summary>
+        public bool isFinder;
     }
 }
