@@ -17,6 +17,7 @@ namespace FPSFind.Engine
         [SerializeField] private TargetSpawner _spawner;
         [SerializeField] private Shooting _shooting;
         [SerializeField] private MetricsRecorder _recorder;
+        [SerializeField] private PlayerLook _look;
 
         // 分段结算缓冲预分配、跨轮复用：段间/轮间切换零 GC
         private readonly SessionResult[] _segmentResults = new SessionResult[MaxSegments];
@@ -139,6 +140,8 @@ namespace FPSFind.Engine
                 Debug.LogError("TaskRunner: RoundDefinition 未配置或 segments 为空，无法开局");
                 return;
             }
+            // 每轮从同一中性视角开始（用户反馈：每轮重新开始）
+            if (_look != null) _look.ResetView();
             _segCount = Mathf.Min(_round.segments.Length, MaxSegments);
             _segIndex = 0;
             BeginSegment();

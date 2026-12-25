@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   taskName: "\u591A\u76EE\u6807\u901F\u70B9"
   simultaneousTargets: 6
-  targetDiameter: 0.8
+  targetDiameter: 0.5
   spawnMinX: -6
   spawnMaxX: 6
   spawnMinY: 0.8

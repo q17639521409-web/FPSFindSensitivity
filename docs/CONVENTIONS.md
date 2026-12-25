@@ -37,3 +37,14 @@
 - 只做 spec 范围内的事；spec 有歧义或超出范围，停下报告，不猜、不顺手改别的模块。
 - 不修改 AGENTS.md / CODEBUDDY.md / PLAN.md / docs/（设计师专属）。
 - 交付报告必含：改动文件清单、验收结果（测试输出或阻塞原因）、未尽事项。
+
+## 8. 任务完成标准步骤（2026-12-25 用户要求规范化；设计师编排，每批一律走完）
+
+1. **施工图**：设计师写 docs/specs/Mx-xx-*.md——目标、必读清单、文件所有权（互斥）、跨任务 API 契约逐字固定、测试锚点、性能红线、语义不变式。一次一份，歧义在 spec 内消解。
+2. **派单**：子 agent 实现，模型 Deepseek v4.1-flash；可多 agent 并行（所有权无交集才可同批）；prompt 指明 spec 路径 + 所有权边界 + 契约 + 纪律。
+3. **实现与报告**：agent 按 spec 编码，交付改动清单 + 契约自查 + 问题上报；不 commit、不跑 Unity、不改 docs。
+4. **设计师审查**：git status 核对无越界改动；逐文件核对契约签名/语义不变式/零 GC 红线；发现偏差派原 agent 修复（spec 本身错则设计师先修 spec）。
+5. **batchmode 单测**：`-runTests -testPlatform EditMode`（**不得带 -quit**）；`env -u https_proxy -u HTTPS_PROXY -u http_proxy -u HTTP_PROXY`；输出 TestResults/；核对 XML total/passed/failed 与日志 "Running tests" 确认真实执行。
+6. **资产/产物置备（按需）**：新组件接线 → `-executeMethod SceneSetup.CreateAimArena`（带 -quit）重建场景并按序列化字段核对；新 UI 文案 → `-executeMethod FontBake.BakeUiFonts` 重烘字体；交付 exe → `-executeMethod BuildScript.BuildWindows` 重打并核对 Data/Managed/resources.assets 时间戳。
+7. **统一提交**：设计师 git add -A + 中文提交信息（批次+内容+测试数）；PLAN.md 追加进度（append-only）；写工作区记忆日志。
+8. **用户 Play 验收**：列出具体验收点（操作路径+预期现象）；画面/手感一律用户判定，agent 只报数据。反馈问题入 PLAN 排队或立即派单修复。

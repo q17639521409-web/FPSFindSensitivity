@@ -45,8 +45,7 @@
 
 - 新增语义色：`HitGreen #3DDC84`、`MissRed #FF5252`——**仅作数据语义**（命中/失误/危险），不做装饰。
 - 新增图表色：主序列琥珀金，次序列暖灰 `#8A8F98`，区间带半透明琥珀。
-- 新增数字字体：`EnsureNumberFont()`（系统 Consolas → 动态 TMP，等宽大数字）；标题/正文仍用雅黑。
-- 启动预热：`TryAddCharacters` 预载数字 + 常用符号到两套字体图集，**避免对局中图集重建卡顿**。
+- 新增数字字体：`NumberFont`（Consolas 烘焙静态 SDF，等宽大数字）；标题/正文用雅黑烘焙字体 UiFont。**字体管线（批 G0 定稿）**：编辑期 FontBake.BakeUiFonts 扫描全部脚本字符串字面量烘焙字符集 → Resources/UiFont.asset + NumberFont.asset，UiTheme 走 Resources.Load（exe 乱码根因=运行时动态 OS 字体链路不可靠，静态烘焙彻底规避）；图集自包含全部字形，无需运行时预热。新增文案后重打 exe 前重跑烘焙。
 - 面板母题：直角 + 1px 细边框（Outline）+ 重点面板左侧 4px 琥珀刻度条 + 英雄面板四角刻度角标。
 
 ### 4.2 布局
@@ -192,10 +191,10 @@
 
 ## 6. 共享组件与图表技术路径
 
-- **UiKit 静态构建器**（批 G 创建，后续批扩展）：Panel（边框+刻度条）/ Button（三态+按压缩放）/ BigNumber（Consolas）/ Segmented / Slider / Swatch / Toast。全部 Awake 一次性构建，Update 零 GC。
+- **UiKit 静态构建器**（批 H 创建，后续批扩展）：Panel（边框+刻度条）/ Button（三态+按压缩放）/ BigNumber（Consolas）/ Segmented / Slider / Swatch / Toast。全部 Awake 一次性构建，Update 零 GC。批 G 结算页先按 HomePage 模式自带构建器（减少跨 agent 契约面），UiKit 在 HUD 批抽取复用。
 - **图表 = 自定义 MaskableGraphic**（UI/Charts/）：BarChart / RadarChart / LineChart / IntervalRuler。OnPopulateMesh 用 VertexHelper 建顶点，数据变化才 SetVerticesDirty；**不引第三方图表库**（避免 GC 与依赖；思路参考社区 uGUI 画线方案，自实现小件）。
 - **轻量 tween**：预分配 struct 数组 + Update 驱动 + 完成回调；不用 DOTween。
-- 字体：雅黑（中文）+ Consolas（数字）双动态 TMP；启动预热数字/符号字形。
+- 字体：雅黑（中文）+ Consolas（数字）双**烘焙静态** TMP（批 G0 FontBake），Resources.Load 加载，exe 内零运行时字体依赖。
 
 ## 7. 任务拆分与派单计划
 
@@ -203,9 +202,11 @@
 
 | 批 | 任务 | 所有权文件 | 依赖 |
 |---|---|---|---|
-| **G**（M2-01b 结算+图表） | G1：Pure ChartMath（雷达归一化/条形归一化/IntervalTicks）+ 单测 | Pure/ChartMath.cs、Tests/ChartMathTests.cs | 无 |
-| | G2：UiTheme 扩展 + UiKit + BarChart/RadarChart + ResultsPage uGUI 重做 | UI/UiTheme.cs、UI/UiKit.cs(新)、UI/Charts/BarChart.cs、RadarChart.cs(新)、UI/ResultsPage.cs | G1 API 契约 |
-| **H**（M2-01c HUD+历史） | H1：HudBar + Crosshair 瘦身 + TaskRunner.SegmentStarted + SceneSetup 接线 | UI/HudBar.cs(新)、UI/Crosshair.cs、Engine/TaskRunner.cs、Engine/Editor/SceneSetup.cs | G2 UiKit |
+| **G**（M2-01b 结算+图表+乱码修复，2026-12-25 执行） | G0：FontBake 字体烘焙 + UiTheme 扩展（修 exe 中文乱码） | Editor/FontBake.cs(新)、UI/UiTheme.cs | 无 |
+| | G1：Pure ChartMath（雷达归一化/条形归一化/IntervalTicks）+ 单测 | Pure/ChartMath.cs、Tests/ChartMathTests.cs | 无 |
+| | G2：ResultsPage uGUI 重做 + BarChart/RadarChart（自带构建器，UiKit 移批 H） | UI/ResultsPage.cs、UI/Charts/BarChart.cs、RadarChart.cs(新) | G0/G1 API 契约 |
+| | M1-15（用户反馈随行）：每轮开局视角回正 + Gridshot 靶径 0.8→0.5 | Engine/PlayerLook.cs、Engine/TaskRunner.cs、Engine/Editor/SceneSetup.cs、Settings/Gridshot.asset | 无 |
+| **H**（M2-01c HUD+历史） | H1：UiKit 抽取 + HudBar + Crosshair 瘦身 + TaskRunner.SegmentStarted + SceneSetup 接线 | UI/UiKit.cs(新)、UI/HudBar.cs(新)、UI/Crosshair.cs、Engine/TaskRunner.cs、Engine/Editor/SceneSetup.cs | G2 构建器模式 |
 | | H2：HistoryPage uGUI + LineChart + HistoryAnalysis.RecentSeries + 单测 | UI/HistoryPage.cs、UI/Charts/LineChart.cs(新)、Pure/HistoryAnalysis.cs、Tests/HistoryAnalysisTests.cs | G2 UiKit |
 | **I**（M2-01d 设置+查找） | I1：SettingsPage uGUI（滑块/分段/准心预览/恢复默认） | UI/SettingsPage.cs、UI/UiKit.cs(扩展) | G2 UiKit |
 | | I2：FinderPage uGUI 四态 + IntervalRuler + FinderPrompts 扩展 | UI/FinderPage.cs、UI/Charts/IntervalRuler.cs(新)、Pure/FinderPrompts.cs、Tests/FinderPromptsTests.cs | G1 ChartMath |
@@ -227,7 +228,7 @@
 
 | 风险 | 对策 |
 |---|---|
-| TMP 动态图集重建致对局卡顿 | 启动预热数字/符号；中文文案仅页面打开时构建；数字用独立 Consolas 图集 |
+| TMP 动态图集重建致对局卡顿 / exe 乱码 | 已改烘焙静态字体（批 G0）：图集自包含全部 UI 字形，运行时零图集重建、零 OS 字体依赖 |
 | uGUI 输入与光标锁冲突 | HUD 全 raycastTarget=false；页面互斥守卫；EventSystem 复用（HomePage 已验证模式） |
 | 图表网格 GC | OnPopulateMesh + VertexHelper，仅数据变化重建；数据只在 Open/轮末取 |
 | OnGUI→uGUI 迁移语义回归 | 每份 spec 附"语义不变清单"（按钮动作/状态守卫/防误触），审查逐项核对 |

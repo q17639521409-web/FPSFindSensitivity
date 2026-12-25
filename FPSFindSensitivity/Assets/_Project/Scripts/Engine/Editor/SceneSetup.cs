@@ -100,6 +100,7 @@ namespace FPSFind.Engine.Editor
             runnerSo.FindProperty("_spawner").objectReferenceValue = spawner;
             runnerSo.FindProperty("_shooting").objectReferenceValue = shooting;
             runnerSo.FindProperty("_recorder").objectReferenceValue = recorder;
+            runnerSo.FindProperty("_look").objectReferenceValue = look;
             runnerSo.ApplyModifiedPropertiesWithoutUndo();
 
             var finder = taskGo.AddComponent<FinderController>();
@@ -183,8 +184,8 @@ namespace FPSFind.Engine.Editor
             definition.taskName = "多目标速点";
             definition.mode = TaskMode.Grid;
             definition.simultaneousTargets = 6;
-            // 比基础 0.5 大，速点更爽快
-            definition.targetDiameter = 0.8f;
+            // 与其他项目统一 0.5（2026-12-25 用户反馈：不要大球）
+            definition.targetDiameter = 0.5f;
             definition.sessionDuration = 15f;
             AssetDatabase.CreateAsset(definition, GridshotAssetPath);
             return definition;

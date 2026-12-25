@@ -35,6 +35,14 @@ namespace FPSFind.Engine
             _horizontalFov = Mathf.Clamp(hFov, 10f, 170f);
         }
 
+        /// <summary>视角回正（每轮开局调用）：yaw/pitch 清零并立即应用，面向初始正前方。</summary>
+        public void ResetView()
+        {
+            _yaw = 0f;
+            _pitch = 0f;
+            transform.localRotation = Quaternion.Euler(0f, 0f, 0f);
+        }
+
         private void Start()
         {
             _input = GetComponent<MouseInputService>();
